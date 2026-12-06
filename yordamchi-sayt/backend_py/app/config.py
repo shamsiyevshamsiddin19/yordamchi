@@ -59,27 +59,42 @@ class Settings:
     SESSION_HTTPS_ONLY: bool = _bool("SESSION_HTTPS_ONLY", True)
     SESSION_MAX_AGE: int = _int("SESSION_MAX_AGE", 60 * 60 * 24 * 30)  # 30 kun
 
-    # Yozuv (mutatsiya) endpoint'lari uchun login talab qilinsinmi?
-    # Bu ilova login talab qilmaydi (hamma umumiy fazoda ishlaydi), shuning uchun default False.
-    REQUIRE_AUTH: bool = _bool("REQUIRE_AUTH", False)
+    # Yozuv VA o'qish uchun login talab qilinsinmi?
+    #
+    # STANDART QIYMAT `True` — ATAYLAB. Ilgari `False` edi va izohda "bu ilova
+    # login talab qilmaydi" deb yozilgan edi; sayt esa 2026-08-29 da Google
+    # bilan QULFLANGAN, ya'ni izoh eskirgan va standart xavfli qolgan edi.
+    # Oqibati: `.env` yo'qolsa, bo'sh fayl bilan almashsa yoki yangi serverga
+    # ko'chirishda unutilsa — `require_write_access()` darhol `return` qiladi
+    # va BUTUN sayt (o'qish ham, yozish ham) hammaga ochilib qolardi.
+    #
+    # Shu faylda to'g'ri namuna allaqachon bor: `ALLOWED_EMAILS` bo'sh bo'lsa
+    # hech kim kira olmaydi. Mantiq bir xil bo'lishi kerak — himoyani
+    # o'chirish ANIQ harakat bo'lsin (`.env` da `REQUIRE_AUTH=false`),
+    # unutish natijasi emas.
+    REQUIRE_AUTH: bool = _bool("REQUIRE_AUTH", True)
 
-    # --- Google orqali kirish (yagona egaga qulflangan sayt) ---------------
-    # AUTH_MODE=google  -> parol bilan kirish va ro'yxatdan o'tish YOPILADI,
-    #                      faqat Google ID token bilan kiriladi.
-    # AUTH_MODE=password-> eski holat (email + parol).
-    AUTH_MODE: str = (os.getenv("AUTH_MODE", "password").strip().lower() or "password")
+    # --- Yagona ega kirishi (12 belgilik maxfiy kod) ------------------------
+    # Google OAuth va ko'p foydalanuvchilik olib tashlangan: sayt, kompyuter
+    # va mobil ilovalar faqat egasining 12 belgilik maxfiy kodi bilan ochiladi.
+    # Standart `code` — fail-closed.
+    AUTH_MODE: str = (os.getenv("AUTH_MODE", "code").strip().lower() or "code")
 
-    # Google Cloud Console'dagi OAuth 2.0 "Web application" client ID.
-    # Kelgan ID token'ning `aud` maydoni AYNAN shunga teng bo'lishi shart —
-    # aks holda boshqa saytga berilgan token bilan ham kirib bo'lardi.
+    # Eski muhit mosligi uchun saqlanadi, auth oqimida ishlatilmaydi.
     GOOGLE_CLIENT_ID: str = os.getenv("GOOGLE_CLIENT_ID", "").strip()
 
-    # Kirishga ruxsat etilgan emaillar (vergul bilan). BO'SH BO'LSA HECH KIM
-    # kira olmaydi — bu ataylab shunday: ro'yxat noto'g'ri sozlansa, sayt
-    # ochilib qolgandan ko'ra yopilib qolgani xavfsizroq.
+    # Egasining email / kanonik bazaviy kaliti (vergul bilan).
+    # BO'SH BO'LSA admin tekshiruvi False qaytaradi (fail-closed).
     ALLOWED_EMAILS: list[str] = [
         e.strip().lower() for e in os.getenv("ALLOWED_EMAILS", "").split(",") if e.strip()
     ]
+    OWNER_EMAIL: str = os.getenv("OWNER_EMAIL", "").strip().lower()
+
+    @property
+    def owner_email(self) -> str:
+        if self.OWNER_EMAIL:
+            return self.OWNER_EMAIL
+        return self.ALLOWED_EMAILS[0] if self.ALLOWED_EMAILS else ""
 
     # Debug rejimi: True bo'lsa xatolik tafsilotlari javobga chiqadi (faqat local uchun).
     DEBUG: bool = _bool("APP_DEBUG", False)
@@ -99,9 +114,16 @@ class Settings:
     BOOST_API_URL: str = os.getenv("BOOST_API_URL", "http://127.0.0.1:8090/boost/api")
     BOOST_SITE_SECRET: str = os.getenv("BOOST_SITE_SECRET", "")
 
+    # Telegram Userbot boshqaruv API (shamsiyev.uz serveridagi xizmat)
+    USERBOT_API_URL: str = os.getenv("USERBOT_API_URL", "https://userbot.shamsiyev.uz").rstrip("/")
+    USERBOT_AUTH_TOKEN: str = os.getenv("USERBOT_AUTH_TOKEN", "").strip()
+
     # --- Fayllar ---
     UPLOAD_DIR: Path = Path(os.getenv("UPLOAD_DIR", str(FRONTEND_ROOT / "uploads")))
     ICON_DIR: Path = Path(os.getenv("ICON_DIR", str(FRONTEND_ROOT / "assets" / "icons")))
+    APP_UPDATES_DIR: Path = Path(
+        os.getenv("APP_UPDATES_DIR", str(FRONTEND_ROOT / "assets" / "downloads"))
+    )
     MANIFEST_FILE: Path = Path(
         os.getenv("MANIFEST_FILE", str(FRONTEND_ROOT / "manifest.webmanifest"))
     )

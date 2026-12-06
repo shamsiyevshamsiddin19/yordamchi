@@ -1,5 +1,5 @@
 /* Yordamchi service worker — OFFLINE REJIM. */
-const VERSION = '20261127-194450';
+const VERSION = '20261206-131838';
 const SHELL_CACHE = 'yordamchi-shell-' + VERSION;
 const DATA_CACHE = 'yordamchi-data-' + VERSION;
 
@@ -9,7 +9,7 @@ async function shellUrls() {
   try {
     const res = await fetch('./index.html', { cache: 'no-store' });
     const html = await res.text();
-    const re = /(?:src|href)="((?:\.\/)?(?:assets\/|manifest\.webmanifest)[^"]*)"/g;
+    const re = /(?:src|srcset|href)="((?:\.\/)?(?:assets\/|manifest\.webmanifest)[^"]*)"/g;
     let m;
     while ((m = re.exec(html)) !== null) {
       urls.add(m[1].startsWith('./') ? m[1] : './' + m[1]);
@@ -35,6 +35,7 @@ async function shellUrls() {
 importScripts('./assets/js/core/read-actions.js?v=' + VERSION);
 const READ_ACTIONS = new Set(self.READ_ACTIONS || []);
 const CACHEABLE_POST = new Set(self.CACHEABLE_POST_ACTIONS || []);
+const NON_CACHEABLE_READ = new Set(self.NON_CACHEABLE_READ_ACTIONS || []);
 
 /* Bitta fayl yiqilsa butun jarayon to'xtamasin — har birini alohida qo'shamiz.
    Hammasini bir vaqtda so'rash ba'zan tasodifiy yiqilishga olib keladi
@@ -67,7 +68,7 @@ self.addEventListener('install', (e) => {
 self.addEventListener('activate', (e) => {
   e.waitUntil((async () => {
     const keys = await caches.keys();
-    await Promise.all(keys.map((k) => (k === SHELL_CACHE || k === DATA_CACHE ? null : caches.delete(k))));
+    await Promise.all(keys.map((k) => (k === SHELL_CACHE || k === DATA_CACHE || k === "yordamchi-vocab-categories-v1" ? null : caches.delete(k))));
 
     /* O'ZINI TIKLASH: brauzer joy bo'shatish uchun keshni tozalashi mumkin,
        yoki SW fayli o'zgarmagani uchun `install` qayta ishlamasligi mumkin
@@ -108,8 +109,8 @@ self.addEventListener('push', (e) => {
   const title = d.title || 'Yordamchi';
   e.waitUntil(self.registration.showNotification(title, {
     body: d.body || '',
-    icon: './assets/icons/custom-app-icon-192.png',
-    badge: './assets/icons/custom-app-icon-192.png',
+    icon: './assets/icons/notify-icon.png',
+    badge: './assets/icons/notify-icon-192.png',
     /* `tag` — bir xil eslatma ustma-ust to'planib ketmasin: yangisi
        eskisining o'rnini oladi. */
     tag: d.tag || 'yordamchi',
@@ -145,6 +146,7 @@ function dataCacheKey(url) {
   u.searchParams.delete('t');
   u.searchParams.delete('_');
   u.searchParams.delete('cb');
+  u.searchParams.sort();
   return u.toString();
 }
 
@@ -221,13 +223,14 @@ async function networkFirst(req, key) {
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   const url = new URL(req.url);
-  if (url.origin !== self.location.origin) return;
+  if (url.origin !== self.location.origin || url.pathname === '/version.json') return;
 
   // Boostday bot'ning TO'G'RIDAN-TO'G'RI yo'li (dinamik) — keshlanmaydi.
   // (`/api?action=boost_*` bu emas — u quyida, o'qish bo'lsa keshlanadi.)
   if (url.pathname.startsWith('/boost')) return;
 
   const action = isApi(url) ? (url.searchParams.get('action') || '') : '';
+  if (action === 'get_dict_data' && url.searchParams.has('mode')) return;
 
   /* Odatda faqat GET keshlanadi. Ammo Boostday o'qishlari POST bilan
      yuboriladi (boost.js har safar `{}` payload beradi), shuning uchun
@@ -239,7 +242,7 @@ self.addEventListener('fetch', (e) => {
 
   // --- API ---
   if (isApi(url)) {
-    if (!READ_ACTIONS.has(action)) return;       // yozuv yoki noma'lum — tegmaymiz
+    if (!READ_ACTIONS.has(action) || NON_CACHEABLE_READ.has(action)) return;
     const key = dataCacheKey(req.url);
 
     if (NO_SWR.has(action)) {
@@ -275,19 +278,37 @@ self.addEventListener('fetch', (e) => {
     return;
   }
 
-  // --- Navigatsiya (HTML) — network-first, offline'da shell ---
+  // Navigatsiya uzilib qolsa, oxirgi ishlagan sahifani ochamiz.
   if (req.mode === 'navigate') {
-    e.respondWith(
-      fetch(req)
-        .then((r) => {
-          const copy = r.clone();
-          caches.open(SHELL_CACHE).then((c) => c.put('./index.html', copy));
-          return r;
-        })
-        .catch(() => caches.match('./index.html', { ignoreSearch: true }))
-    );
+    e.respondWith((async () => {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 8000);
+      try {
+        const response = await fetch(req, { signal: controller.signal });
+        if (response.status >= 500) throw new Error('Server xatosi');
+        if (response.ok && (url.pathname === '/' || url.pathname === '/index.html') &&
+            (response.headers.get('Content-Type') || '').includes('text/html')) {
+          const cachedCopy = response.clone();
+          await response.clone().text();
+          try {
+            const cache = await caches.open(SHELL_CACHE);
+            await cache.put('./index.html', cachedCopy);
+          } catch (_) {}
+        }
+        return response;
+      } catch (_) {
+        return await caches.match('./index.html', { ignoreSearch: true }) ||
+          new Response('Sahifa yuklanmadi. Ulanishni tekshirib, qayta yuklang.', {
+            status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' }
+          });
+      } finally {
+        clearTimeout(timer);
+      }
+    })());
     return;
   }
+
+  if (url.pathname === '/index.html' && url.searchParams.has('app_update')) return;
 
   // --- Statik (css/js/img/font) — stale-while-revalidate ---
   e.respondWith(

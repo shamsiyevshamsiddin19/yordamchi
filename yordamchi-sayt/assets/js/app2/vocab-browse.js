@@ -84,20 +84,6 @@
   }
 
   /* ---------- Ma'lumot ---------- */
-  function load(lang) {
-    return App.call('get_dict_data', null, { query: 'lang=' + lang }).then(function (j) {
-      var data = {}, order = j.order || [];
-      (j.items || []).forEach(function (it) {
-        (data[it.category] = data[it.category] || []).push({
-          ru: it.word_ru, uz: it.word_uz, note: it.note || ''
-        });
-      });
-      order.forEach(function (c) { if (!data[c]) data[c] = []; });
-      Object.keys(data).forEach(function (c) { if (order.indexOf(c) < 0) order.push(c); });
-      return { data: data, order: order };
-    });
-  }
-
   /* ---------- Ko'rinish ---------- */
   App.view('vocab_browse', {
     nav: 'languages',
@@ -105,6 +91,7 @@
       B.lang = params.lang === 'english' ? 'english' : 'russian';
       B.tab = params.tab || 'all';
       B.q = '';
+      B.searchResult = null;
       B.folder = params.folder || '';
       B.flip = readFlip();
 
@@ -146,22 +133,32 @@
         App.go('vocab_browse', { lang: B.lang === 'russian' ? 'english' : 'russian' });
       };
 
-      load(B.lang).then(function (res) {
+      var body = page.querySelector('#vb-body');
+      function renderData(res) {
+        if (!body.isConnected) return;
+        if (res.unavailable) {
+          body.innerHTML = App.empty({ icon: 'alert', title: 'Lug‘at yuklanmadi', text: 'Ulanishni tekshirib qayta urinib ko‘ring.' }) +
+            '<button type="button" class="btn sec">Qayta urinish</button>';
+          body.querySelector('button').onclick = App.reload;
+          App.icons(body);
+          return;
+        }
         B.data = res.data;
-        /* IKKI filtr, bir joyda:
-             1) papka — "C" qaysi sahifada bosilgan bo'lsa, o'shanisi;
-             2) qulf — qulflangan bo'lim bu yerda ham ko'rinmasligi kerak.
-           Ikkinchisi ilgari YO'Q edi: bu ekran to'g'ridan-to'g'ri serverdan
-           o'qigani uchun qulflangan 22 ming so'z shu yerda ochiq chiqardi. */
-        B.order = (res.order || []).filter(function (c) {
-          if (!inScope(c)) return false;
-          return !(window.WordLock && WordLock.isLocked(c));
-        });
+        var order = new Set(res.order);
+        Object.keys(res.data).forEach(function (cat) { order.add(cat); });
+        B.order = Array.from(order).filter(inScope);
         paint(page);
-      }).catch(function (e) {
-        var b = App.el('vb-body');
-        if (b) b.innerHTML = App.empty({ icon: 'alert', title: 'Yuklanmadi', text: e.message });
-      });
+      }
+
+      var cached = App.vocabData.cached(B.lang);
+      if (params.back === 'practice' && B.folder) {
+        App.vocabData.category(B.lang, B.folder).then(renderData);
+      } else if (cached) {
+        renderData(cached);
+        App.vocabData.get(B.lang);
+      } else {
+        App.vocabData.get(B.lang).then(renderData);
+      }
     }
   });
 
@@ -229,7 +226,19 @@
       var timer = null;
       inp.oninput = function () {
         clearTimeout(timer);
-        timer = setTimeout(function () { B.q = inp.value; paintContent(page); }, 180);
+        B.searchResult = null;
+        timer = setTimeout(function () {
+          if (!inp.isConnected) return;
+          B.q = inp.value;
+          paintContent(page);
+          var term = B.q.trim();
+          if (B.folder || B.tab !== 'all' || term.length < 2) return;
+          App.vocabData.search(B.lang, term).then(function (result) {
+            if (!result || !inp.isConnected || inp.value.trim() !== term) return;
+            B.searchResult = result;
+            paintContent(page);
+          });
+        }, 180);
       };
     }
     paintContent(page);
@@ -248,6 +257,7 @@
   }
 
   function paintContent(page) {
+    hideTip();
     var host = App.el('vb-content'); if (!host) return;
     if (B.tab === 'saved') return paintSaved(host, page);
     if (B.tab === 'groups') return paintGroups(host, page);
@@ -294,8 +304,10 @@
        229 lik ro'yxat ketma-ket oqib ketardi va qaysi lug'at qayerda
        tugaganini bilib bo'lmasdi. */
     var groups = [], byTop = {};
-    B.order.forEach(function (cat) {
-      var words = (B.data[cat] || []).filter(matches);
+    var data = B.searchResult && B.q ? B.searchResult.data : B.data;
+    var order = B.searchResult && B.q ? B.searchResult.order : B.order;
+    order.forEach(function (cat) {
+      var words = (data[cat] || []).filter(matches);
       if (!words.length) return;
       var top = groupSeg(cat);
       if (!byTop[top]) { byTop[top] = { name: top, secs: [], total: 0 }; groups.push(byTop[top]); }
@@ -339,6 +351,14 @@
   function allWords() {
     var out = [];
     B.order.forEach(function (c) { (B.data[c] || []).forEach(function (w) { out.push(w); }); });
+    if (B.searchResult && B.tab === 'all') {
+      var seen = new Set(out.map(function (word) { return word.ru; }));
+      B.searchResult.order.forEach(function (cat) {
+        (B.searchResult.data[cat] || []).forEach(function (word) {
+          if (!seen.has(word.ru)) { seen.add(word.ru); out.push(word); }
+        });
+      });
+    }
     return out;
   }
 
@@ -429,8 +449,10 @@
       });
 
       /* Kompyuterda: sichqoncha ustiga kelsa tarjima darhol chiqadi */
-      el.onmouseenter = function () { showTip(el, w); };
-      el.onmouseleave = hideTip;
+      el.onpointerenter = function (event) {
+        if (event.pointerType === 'mouse') showTip(el, w);
+      };
+      el.onpointerleave = hideTip;
 
       el.onclick = function (e) {
         if (fired) {

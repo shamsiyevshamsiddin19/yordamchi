@@ -265,6 +265,8 @@
   }
 
   /* ---------- Mavzular ro'yxati ---------- */
+  App.grammarSections = groupTopics;
+
   App.view('grammar', {
     nav: 'languages',
     render: function (page, params) {
@@ -277,8 +279,10 @@
       // Papka ichida bo'lsak, yangi mavzu o'sha papkaga qo'shiladi
       var plusBtn = isReadOnly ? '' : ('<button class="icon-btn ghost" data-act="topicAdd" data-arg=\'' +
         App.arg({ lang: lang, folder: folder }) + '\' style="margin-left:auto"><span data-icon="plus" data-icon-size="20"></span></button>');
+      var otherCourses = lang === 'coding' && !folder && !isReadOnly && window.LearnCourses
+        ? LearnCourses.otherCards() : '';
       page.innerHTML = topbar(folder ? lastSeg(folder) : getLangLabel(lang), backView, backParams, plusBtn) +
-        '<div id="topic-list"><div class="load-wrap"><div class="spinner"></div></div></div>';
+        otherCourses + '<div id="topic-list"><div class="load-wrap"><div class="spinner"></div></div></div>';
       App.icons(page);
 
       App.call('get_topics', null, { query: 'lang=' + lang }).then(function (j) {
@@ -394,7 +398,9 @@
   App.actions.topicDelete = function (a) {
     if (window.Auth && Auth.isReadOnly && Auth.isReadOnly()) { App.toast("Faqat administrator uchun"); return; }
     App.confirm('"' + a.name + '" mavzusi butunlay o\'chiriladi.', function () {
-      App.call('delete_topic', { id: a.id }).then(function () { App.closeSheet(); App.reload(); });
+      App.call('delete_topic', { id: a.id }).then(function () {
+        App.closeSheet(); App.toast('O‘chirildi'); App.reload();
+      }).catch(function (error) { App.toast(error.message); });
     }, { danger: true, yes: 'O\'chirish' });
   };
 

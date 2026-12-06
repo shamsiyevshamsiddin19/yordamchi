@@ -5,19 +5,24 @@
 
 :root{
   color-scheme: light dark;
-  /* Qorong'u (default) */
-  --bg:            #0f1216;
-  --bg-elev:       #171b21;
-  --card:          #1b2027;
-  --card-2:        #212832;
-  --border:        #2a323d;
-  --border-soft:   #232a33;
-  --text:          #e7ecf3;
-  --text-2:        #aeb8c6;
-  --hint:          #7b8798;
-  --accent:        #2cbb5d;   /* avto/yorug' — yashil */
-  --accent-ink:    #ffffff;
-  --accent-soft:   #123626;
+  --bg:            #111111;
+  --bg-elev:       #151515;
+  --card:          #181818;
+  --card-2:        #242424;
+  --border:        #383838;
+  --border-soft:   #292929;
+  --text:          #e8e8e8;
+  --brand-ink:     #fff;
+  --text-2:        #bcbcbc;
+  --hint:          #999999;
+  --accent:        #e8e8e8;
+  --accent-ink:    #171717;
+  --accent-soft:   #2d2d2d;
+  --button-secondary: linear-gradient(180deg, #303030, #222222);
+  --menu-surface:  #181818;
+  --menu-panel:    #242424;
+  --menu-border:   #383838;
+  --menu-active:   #383838;
   --success:       #34c77b;
   --success-soft:  #123626;
   --danger:        #f0564b;
@@ -49,62 +54,113 @@
   --safe-b: env(safe-area-inset-bottom, 0px);
 }
 
-@media (prefers-color-scheme: light){
-  :root{
-    --bg:          #f4f6f9;
-    --bg-elev:     #ffffff;
-    --card:        #ffffff;
-    --card-2:      #f5f7fa;
-    --border:      #e3e8ef;
-    --border-soft: #eceff4;
-    --text:        #16202b;
-    --text-2:      #47535f;
-    --hint:        #8a97a6;
-    --accent-soft: #e3f6ea;
-    --success-soft:#e2f6ec;
-    --danger-soft: #fdeae8;
-    --shadow:      0 2px 14px rgba(20,30,45,.08);
+/* Avto tanlov tizim mavzusiga ergashadi. Qo‘lda tanlangan mavzu ustun. */
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]) {
+    color-scheme: light;
+    --bg: #e9ebee;
+    --bg-elev: #f6f7f8;
+    --card: #f7f8f9;
+    --card-2: #eaf0eb;
+    --card-hover: #e0e4e8;
+    --border: #aeb6bf;
+    --border-soft: #cdd3da;
+    --text: #191c20;
+    --brand-ink: #191c20;
+    --text-2: #3e5147;
+    --hint: #4f5862;
+    --accent: #24262a;
+    --accent-ink: #ffffff;
+    --accent-soft: #dbe0e5;
+    --button-secondary: #383d44;
+    --button-secondary-ink: #ffffff;
+    --selected-bg: var(--accent);
+    --selected-ink: var(--accent-ink);
+    --menu-surface: #24262a;
+    --menu-panel: #30343a;
+    --menu-border: #525962;
+    --menu-active: #484f58;
+    --menu-ink: #ffffff;
+    --row-arrow: var(--hint);
+    --kun-past-opacity: 1;
+    --kun-past-ink: var(--text-2);
+    --kun-time-detail-opacity: 1;
+    --success: #14603d;
+    --success-soft: #ddf2e5;
+    --danger: #9e3040;
+    --danger-soft: #fbe7eb;
+    --warn: #795007;
+    --warn-soft: #f8eed9;
+    --purple: #6047a4;
+    --teal: #146c63;
+    --coral: #97482f;
+    --shadow: 0 4px 18px rgba(24, 47, 35, .09);
+    --settings-selected-bg: var(--accent);
+    --settings-selected-ink: var(--accent-ink);
+    --settings-selected-border: var(--accent);
+    --settings-segment-bg: var(--card-2);
+    --settings-segment-border: var(--border-soft);
+    --learn-row-bg: #dbe3ed;
+    --learn-row-hover: #cdd9e8;
+    --sport-row-bg: #dce7e2;
+    --sport-row-hover: #cdded5;
+    --hub-row-gap: 6px;
+    --hub-row-inset: 10px;
+    --hub-divider: transparent;
   }
 }
-/* Foydalanuvchi qo'lda tanlagan mavzu ustun bo'ladi.
-   MUHIM: qorong'u qiymatlarni shu yerda TO'LIQ takrorlash shart — bazaviy
-   :root qiymatlari yuqoridagi @media(prefers-color-scheme: light) bloki
-   bilan bekor qilinadi, shuning uchun tizim yorug' rejimda bo'lganda
-   qo'lda "Qorong'u" tanlansa ham yorug' ranglar qolib ketardi
-   (foydalanuvchi buni "qorong'u avtodan farq qilmayapti" deb bildirdi). */
-/* Qorong'u tema — LeetCode palitrasi.
-   Sof qora EMAS: LeetCode sahifa foni #1a1a1a, kartalar #282828, ajratuvchi
-   #3e3e3e. Matn ham to'liq oq emas (#eff2f6), ikkilamchi matn kulrang —
-   shuning uchun ko'z charchamaydi va kontrast yumshoq chiqadi. */
-:root[data-theme="dark"]{
-  color-scheme: dark;
-  --bg:          #1a1a1a;
-  --bg-elev:     #282828;
-  --card:        #282828;
-  --card-2:      #303030;
-  --border:      #3e3e3e;
-  --border-soft: #2f2f2f;
-  --text:        #eff2f6;
-  --text-2:      #9e9e9e;
-  --hint:        #8b8b8b;
-  /* Aksent — LeetCode brend to'q sarig'i. Sariq fon ustida OQ matn
-     o'qilmaydi (kontrast ~2), shuning uchun --accent-ink to'q qilingan. */
-  --accent:      #ffa116;
-  --accent-ink:  #1a1a1a;
-  --success:     #2cbb5d;
-  --warn:        #ffb800;
-  --warn-soft:   #3d2c0a;
-  --danger:      #ff375f;
-  --accent-soft: #3d2c0a;
-  --success-soft:#1c3a28;
-  --danger-soft: #3a1c24;
-  --shadow:      0 2px 12px rgba(0,0,0,.45);
-}
-:root[data-theme="light"]{
+:root[data-theme="dark"] { color-scheme: dark; }
+:root[data-theme="light"] {
   color-scheme: light;
-  --bg:#f4f6f9; --bg-elev:#fff; --card:#fff; --card-2:#f5f7fa; --border:#e3e8ef; --border-soft:#eceff4;
-  --text:#16202b; --text-2:#47535f; --hint:#8a97a6; --accent-soft:#e3f6ea; --success-soft:#e2f6ec; --danger-soft:#fdeae8;
-  --shadow:0 2px 14px rgba(20,30,45,.08);
+  --bg: #e9ebee;
+  --bg-elev: #f6f7f8;
+  --card: #f7f8f9;
+  --card-2: #eaf0eb;
+  --card-hover: #e0e4e8;
+  --border: #aeb6bf;
+  --border-soft: #cdd3da;
+  --text: #191c20;
+  --brand-ink: #191c20;
+  --text-2: #3e5147;
+  --hint: #4f5862;
+  --accent: #24262a;
+  --accent-ink: #ffffff;
+  --accent-soft: #dbe0e5;
+  --button-secondary: #383d44;
+  --button-secondary-ink: #ffffff;
+  --selected-bg: var(--accent);
+  --selected-ink: var(--accent-ink);
+  --menu-surface: #24262a;
+  --menu-panel: #30343a;
+  --menu-border: #525962;
+  --menu-active: #484f58;
+  --menu-ink: #ffffff;
+  --row-arrow: var(--hint);
+  --kun-past-opacity: 1;
+  --kun-past-ink: var(--text-2);
+  --kun-time-detail-opacity: 1;
+  --success: #14603d;
+  --success-soft: #ddf2e5;
+  --danger: #9e3040;
+  --danger-soft: #fbe7eb;
+  --warn: #795007;
+  --warn-soft: #f8eed9;
+  --purple: #6047a4;
+  --teal: #146c63;
+  --coral: #97482f;
+  --shadow: 0 4px 18px rgba(24, 47, 35, .09);
+  --settings-selected-bg: var(--accent);
+  --settings-selected-ink: var(--accent-ink);
+  --settings-selected-border: var(--accent);
+  --settings-segment-bg: var(--card-2);
+  --settings-segment-border: var(--border-soft);
+  --learn-row-bg: #dbe3ed;
+  --learn-row-hover: #cdd9e8;
+  --sport-row-bg: #dce7e2;
+  --sport-row-hover: #cdded5;
+  --hub-row-gap: 6px;
+  --hub-row-inset: 10px;
+  --hub-divider: transparent;
 }
 
 *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
@@ -139,184 +195,187 @@ button{ font-family:inherit; cursor:pointer; }
 .app-icon{ display:inline-flex; align-items:center; justify-content:center; }
 .app-icon-svg{ display:block; }
 
+/* Ilova belgisi foniga mos rang oladigan shaffof monogramma. */
+.brand-mark {
+  display: block;
+  flex: none;
+  background: var(--brand-ink);
+  mask: url("../icons/sh-oq.svg") center / contain no-repeat;
+}
+#splash {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: grid;
+  place-items: center;
+  background: var(--bg);
+  transition: opacity .18s ease, visibility .18s;
+}
+#splash.gone { opacity: 0; visibility: hidden; pointer-events: none; }
+.splash-mark { width: clamp(74px, 14vw, 104px); aspect-ratio: 1; }
+.splash-credit {
+  position: absolute;
+  inset-inline: 16px;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + clamp(20px, 5vh, 48px));
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  text-align: center;
+  color: var(--text-2);
+  font-size: 12px;
+  letter-spacing: .06em;
+}
+.splash-credit strong { color: var(--text); font-size: 14px; letter-spacing: .02em; }
+@media (prefers-reduced-motion: reduce) { #splash { transition: none; } }
+
 /* ---------- App layout (responsive shell) ---------- */
 .app{ min-height:100vh; display:flex; flex-direction:column; }
 .app-body{ display:flex; flex:1; width:100%; }
 
 /* Desktop sidebar */
-.side{
-  display:none;
-  width:var(--sidebar-w, 260px);
-  flex-shrink:0;
-  background:var(--bg-elev);
-  border-right:1px solid var(--border-soft);
-  padding:16px 12px 18px;
-  position:sticky; top:0; height:100vh;
-  flex-direction:column;
-  box-sizing:border-box;
+.side {
+  display: none;
+  width: min(var(--sidebar-w, 248px), 248px);
+  flex-shrink: 0;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  height: 100dvh;
+  flex-direction: column;
+  box-sizing: border-box;
+  padding: 13px 10px 10px;
+  background: var(--bg-elev);
+  border-right: 1px solid var(--border);
+  transition: width .2s ease;
 }
 
-/* Brand header */
-.side-brand{
-  padding:0 0 16px;
-  width:100%;
-}
-.side-brand-box{
-  background:var(--card-2);
-  border:1px solid var(--border-soft);
-  border-radius:16px;
-  height:48px;
-  width:100%;
-  display:flex;
-  align-items:center;
-  justify-content:center;
-  gap:10px;
-  box-shadow:var(--shadow);
-}
-.side-brand-img{
-  width:22px; height:22px;
-  border-radius:6px;
-  object-fit:cover;
-}
-.side-brand-title{
-  font-size:16px;
-  font-weight:700;
-  color:var(--text);
-  letter-spacing:.02em;
+.side-brand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 0 3px 11px;
+  margin-bottom: 6px;
+  border-bottom: 1px solid var(--border-soft);
 }
 
-/* Nav Menu Wrap */
-.side-menu-wrap{
-  position:relative;
-  flex:1;
-  overflow-y:auto;
-  scrollbar-width:none;
-  min-height:0;
-}
-.side-menu-wrap::-webkit-scrollbar{ display:none; }
-
-/* Continuous Capsule Rail behind the icons */
-.side-rail-capsule{
-  position:absolute;
-  left:0;
-  top:0;
-  bottom:0;
-  width:46px;
-  background:var(--card-2);
-  border:1px solid var(--border-soft);
-  border-radius:23px;
-  pointer-events:none;
-  z-index:0;
+.side-brand-img {
+  width: 27px;
+  height: 27px;
 }
 
-.side-nav{
-  position:relative;
-  z-index:1;
-  display:flex;
-  flex-direction:column;
-  gap:4px;
-  padding:4px 0;
+.side-brand-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 700;
 }
 
-.side-link{
-  display:flex;
-  align-items:center;
-  width:100%;
-  height:42px;
-  background:transparent;
-  border:none;
-  cursor:pointer;
-  padding:0;
-  text-align:left;
-  border-radius:12px;
-  transition:all .18s ease;
+.side-toggle {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  flex-shrink: 0;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text-2);
+  cursor: pointer;
 }
 
-.side-rail-slot{
-  width:46px;
-  height:42px;
-  display:flex;
-  align-items:center;
-  justify-content:center;
-  flex-shrink:0;
-  position:relative;
-  color:var(--text-2);
-}
-.side-rail-slot svg{
-  display:block;
-  transition:transform .18s ease, color .18s ease;
+.side-toggle:hover,
+.side-toggle:focus-visible { background: var(--card-2); color: var(--text); }
+
+.side.side-collapsed { width: 64px; }
+.side-collapsed .side-brand-title,
+.side-collapsed .side-brand-img,
+.side-collapsed .side-link-txt,
+.side-collapsed .side-logout-btn span { display: none; }
+.side-collapsed .side-brand { justify-content: center; padding-inline: 0; }
+.side-collapsed .side-toggle svg { transform: rotate(180deg); }
+
+.side-menu-wrap {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: thin;
 }
 
-.side-link-txt{
-  flex:1;
-  padding-left:14px;
-  font-size:13.5px;
-  font-weight:550;
-  color:var(--text-2);
-  white-space:nowrap;
-  overflow:hidden;
-  text-overflow:ellipsis;
-  transition:all .18s ease;
+.side-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 2px 0;
 }
 
-/* Hover */
-.side-link:hover{ background:color-mix(in srgb, var(--card-2) 65%, transparent); }
-.side-link:hover .side-rail-slot{ color:var(--text); }
-.side-link:hover .side-rail-slot svg{ transform:scale(1.08); }
-.side-link:hover .side-link-txt{ color:var(--text); }
-
-/* Active State */
-.side-link.active{
-  background:var(--card-2);
-}
-.side-link.active .side-rail-slot{
-  color:var(--accent);
-}
-.side-link.active .side-rail-slot::before{
-  content:'';
-  position:absolute;
-  left:0;
-  top:50%;
-  transform:translateY(-50%);
-  width:3.5px;
-  height:22px;
-  border-radius:0 4px 4px 0;
-  background:var(--accent);
-  box-shadow:0 0 10px var(--accent);
-}
-.side-link.active .side-link-txt{
-  color:var(--text);
-  font-weight:700;
+.side-link, .side-logout-btn {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 39px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text-2);
+  cursor: pointer;
+  text-align: left;
+  transition: background-color .16s ease, color .16s ease, border-color .16s ease;
 }
 
-/* Footer Logout */
-.side-footer{
-  padding-top:14px;
-  margin-top:auto;
-  border-top:1px solid var(--border-soft);
+.side-link:hover, .side-link:focus-visible {
+  background: var(--card-2);
+  color: var(--text);
 }
-.side-logout-btn{
-  display:flex;
-  align-items:center;
-  justify-content:center;
-  gap:10px;
-  width:100%;
-  height:42px;
-  border-radius:14px;
-  background:transparent;
-  border:none;
-  color:var(--text-2);
-  font-size:13.5px;
-  font-weight:600;
-  cursor:pointer;
-  transition:all .2s;
+
+.side-rail-slot {
+  display: grid;
+  place-items: center;
+  width: 41px;
+  height: 37px;
+  flex-shrink: 0;
 }
-.side-logout-btn:hover{
-  background:var(--danger-soft);
-  color:var(--danger);
+
+.side-rail-slot svg { display: block; stroke-width: 1.65; }
+.side-link.active .side-rail-slot { color: var(--selected-ink, var(--accent)); }
+
+.side-link-txt {
+  min-width: 0;
+  padding-right: 8px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 13.5px;
+  font-weight: 550;
 }
-.side-logout-btn svg{
-  display:block;
+
+.side-link.active {
+  background: var(--selected-bg, color-mix(in srgb, var(--accent) 12%, var(--bg-elev)));
+  border-color: var(--selected-bg, color-mix(in srgb, var(--accent) 24%, transparent));
+  color: var(--selected-ink, var(--text));
+}
+
+.side-link.active .side-link-txt { font-weight: 700; }
+
+.side-footer {
+  padding-top: 8px;
+  margin-top: 6px;
+  border-top: 1px solid var(--border-soft);
+}
+
+.side-logout-btn { font-size: 13.5px; font-weight: 600; }
+.side-logout-btn:hover, .side-logout-btn:focus-visible {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+.side-logout-btn svg { flex-shrink: 0; margin-inline: 11px 12px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .side { transition: none; }
 }
 
 /* Menyu bo'limlarining mobil rangli rasm belgilari (botnav uchun qoldiriladi) */
@@ -332,7 +391,7 @@ button{ font-family:inherit; cursor:pointer; }
 @media (min-width:920px){
   .main{ padding-bottom:24px; }
   .side{ display:flex; }
-  .page{ padding:36px 40px; max-width:1240px; margin:0; }
+  .page{ padding:36px 40px; max-width:none; }
 }
 
 /* ---------- Dashboard grid (desktopda ikki ustun: asosiy + yon panel) ---------- */
@@ -465,8 +524,6 @@ body.nav-off .botnav{ display:none; }
 }
 .more-menu-txt{ font-size:11.5px; font-weight:600; text-align:center; line-height:1.2; }
 
-/* G'ildirak ustidagi yozuvlar ham tanlanmasin */
-.nav-dial, .nav-dial *{ -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
 @media (min-width:920px){ .botnav-wrap, .botnav{ display:none !important; } }
 
 /* ---------- Cards ---------- */
@@ -597,10 +654,10 @@ body.nav-off .botnav{ display:none; }
   white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
 }
 .chat-sub{
-  display:block; font-size:12.5px; color:var(--hint); margin-top:3px;
+  display:block; font-size:12.5px; color:var(--hint); line-height:1.4; margin-top:5px;
   white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
 }
-.chat-arrow{ color:var(--border); flex-shrink:0; transform:rotate(180deg); }
+.chat-arrow{ color:var(--row-arrow, var(--border)); flex-shrink:0; transform:rotate(180deg); }
 
 @media (max-width:400px){
   .chat-av-wrap{ width:46px; height:46px; }
@@ -618,7 +675,7 @@ body.nav-off .botnav{ display:none; }
   background:var(--accent); color:var(--accent-ink); border:none; width:100%;
 }
 .btn:active{ transform:scale(.99); }
-.btn.sec{ background:var(--card); color:var(--text); border:1px solid var(--border); }
+.btn.sec{ background:var(--button-secondary); color:var(--button-secondary-ink, var(--text)); border:1px solid var(--border); }
 .btn.danger{ background:var(--danger); color:#fff; }
 .btn.ghost{ background:transparent; border:1px solid var(--border); color:var(--text); }
 .btn.sm{ padding:9px 14px; font-size:13px; width:auto; border-radius:10px; }
@@ -761,7 +818,7 @@ body.nav-off .botnav{ display:none; }
 }
 .kgi i{ font-style:normal; font-size:8.5px; font-weight:600; opacity:.9; white-space:nowrap; overflow:hidden; }
 .kgi b{ font-size:10px; font-weight:700; line-height:1.2; overflow:hidden; overflow-wrap:anywhere; }
-.kgi.past{ opacity:.45; }
+.kgi.past{ opacity:var(--kun-past-opacity, .45); }
 .kgi.live{ box-shadow:0 0 0 2px #fff inset, 0 0 0 2px var(--danger); }
 .kgi.done b{ text-decoration:line-through; opacity:.75; }
 /* 1/2-hafta almashinuvining HOZIR faol bo'lmagan varianti — ma'lumot
@@ -796,6 +853,10 @@ label.field > span{ display:block; font-size:12.5px; color:var(--hint); font-wei
 .empty .app-icon{ color:var(--border); margin-bottom:10px; }
 .empty b{ display:block; color:var(--text-2); font-size:15px; font-weight:700; margin-bottom:4px; }
 .empty span{ font-size:13px; }
+.fan-empty { text-align:center; }
+.fan-empty .empty { padding-bottom:16px; }
+.fan-empty .empty .app-icon { color:var(--accent); }
+.fan-empty .btn { width:auto; }
 
 /* ---------- Coming soon ---------- */
 .soon{ text-align:center; padding:52px 22px; }
@@ -939,8 +1000,8 @@ label.field > span{ display:block; font-size:12.5px; color:var(--hint); font-wei
    <button> ichida <button> yozilsa brauzer tashqisini majburan yopib,
    ikkinchi tugmani qatordan pastga tushirib yuboradi. */
 .list-row .li-btn{ background:none; border:none; padding:0; margin:0; text-align:left; color:inherit; font:inherit; }
-.list-row .li-title{ font-weight:600; font-size:14.5px; }
-.list-row .li-sub{ font-size:12px; color:var(--hint); margin-top:1px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.list-row .li-title{ display:block; font-weight:600; font-size:14.5px; line-height:1.3; }
+.list-row .li-sub{ display:block; font-size:12px; color:var(--hint); line-height:1.4; margin-top:5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .list-row .li-val{ font-size:13px; color:var(--hint); flex-shrink:0; }
 .list-row .li-chev{ color:var(--hint); flex-shrink:0; }
 
@@ -955,7 +1016,42 @@ label.field > span{ display:block; font-size:12.5px; color:var(--hint); font-wei
 /* ---------- Segmented control ---------- */
 .seg{ display:flex; background:var(--card-2); border-radius:11px; padding:3px; gap:2px; }
 .seg button{ flex:1; padding:9px 0; border-radius:9px; font-size:13px; font-weight:600; background:none; border:none; color:var(--hint); white-space:nowrap; }
-.seg button.active{ background:var(--card); color:var(--text); box-shadow:0 1px 5px rgba(0,0,0,.18); }
+.seg button.active{ background:var(--selected-bg, var(--card)); color:var(--selected-ink, var(--text)); box-shadow:0 1px 5px rgba(0,0,0,.18); }
+
+.settings-page > .topbar { margin: 0 0 6px; padding: 0 0 13px; }
+.settings-avatar {
+  position: relative; display: grid; place-items: center; flex: 0 0 46px;
+  height: 46px; overflow: hidden; border-radius: 50%;
+  background: var(--accent-soft); color: var(--accent); font-weight: 700;
+}
+.settings-avatar img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.settings-app-icon {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  overflow: hidden;
+  background: var(--card-2);
+  border: 1px solid var(--border);
+}
+.settings-app-icon .brand-mark {
+  width: 20px;
+  height: 20px;
+}
+.settings-theme {
+  width: 100%;
+  border: 1px solid var(--settings-segment-border, transparent);
+  background: var(--settings-segment-bg, var(--card-2));
+}
+.settings-theme button { min-width: 0; border: 1px solid transparent; }
+.settings-theme button.active {
+  color: var(--settings-selected-ink, var(--text));
+  background: var(--settings-selected-bg, var(--card));
+  border-color: var(--settings-selected-border, transparent);
+}
 
 /* ---------- Quiz ---------- */
 .qprog{ margin:4px 0 16px; }
@@ -1187,7 +1283,7 @@ label.field > span{ display:block; font-size:12.5px; color:var(--hint); font-wei
 .auth-box h2{ font-size:24px; font-weight:800; margin:0 0 6px; }
 .auth-box > .muted{ font-size:13.5px; margin:0 0 20px; line-height:1.5; }
 .auth-logo{ width:56px; height:56px; border-radius:17px; background:var(--accent-soft); color:var(--accent); display:flex; align-items:center; justify-content:center; margin-bottom:16px; }
-.auth-logo-img{ width:64px; height:64px; border-radius:19px; object-fit:cover; display:block; margin-bottom:16px; }
+.auth-logo-img{width:64px;height:64px;margin-bottom:16px}
 .auth-err{ background:var(--danger-soft); color:var(--danger); font-size:13px; font-weight:600; padding:10px 13px; border-radius:11px; margin-bottom:14px; }
 .auth-box .btn{ margin-top:4px; }
 
@@ -1277,7 +1373,9 @@ label.field > span{ display:block; font-size:12.5px; color:var(--hint); font-wei
 .les.now .les-t{ color:var(--accent); }
 /* Kun hisobi vaqt chizig'i uchun qo'shimcha holatlar */
 .les[role="button"]{ cursor:pointer; align-items:center; }
-.les.past{ opacity:.5; }
+.les.past{ opacity:var(--kun-past-opacity, .5); }
+.les.past .les-m b{ color:var(--kun-past-ink, inherit); }
+.kun-end-time{ opacity:var(--kun-time-detail-opacity, .65); }
 .les.done .les-m b{ text-decoration:line-through; color:var(--hint); }
 .les-m{ flex:1; }
 .kun-tick{
@@ -1299,8 +1397,66 @@ label.field > span{ display:block; font-size:12.5px; color:var(--hint); font-wei
 /* Odatlar tugmasi — yuklash tugmasi bilan bir xil og'irlikda.
    Sozlamalar tugmasidagi kabi burilish YO'Q: soat mili aylanib ketsa
    vaqtni ko'rsatmay qo'yadi. */
-.kun-habits-btn{ transition:background .2s, color .2s, transform .15s; }
-.kun-habits-btn:active{ transform:scale(.94); }
+.topbar.kun-topbar {
+  display: grid;
+  grid-template-columns: minmax(135px, 1fr) auto minmax(135px, 1fr);
+  gap: clamp(12px, 2vw, 32px);
+}
+.kun-section-nav {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 0;
+}
+.kun-section-nav button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 9px;
+  min-height: 36px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-2);
+  font-size: 13px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.kun-section-nav button:hover {
+  background: var(--card-hover, var(--card));
+  color: var(--text);
+}
+.kun-import-btn { grid-column: 3; justify-self: end; }
+@media (max-width: 1100px) {
+  .topbar.kun-topbar { grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; }
+  .kun-import-btn { grid-column: 2; grid-row: 1; }
+  .kun-section-nav {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    justify-content: safe center;
+    overflow-x: auto;
+    padding: 2px;
+  }
+  .kun-section-nav button { flex: 0 0 auto; }
+}
+
+@media (max-width: 919px) {
+  .kun-section-nav { display: flex; overflow: visible; padding: 0; gap: 2px; }
+  .kun-section-nav button {
+    flex: 1 1 0;
+    min-width: 0;
+    flex-direction: column;
+    justify-content: center;
+    text-align: center;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    font-size: clamp(10px, 2.7vw, 12px);
+    gap: 3px;
+    padding: 4px 0;
+    min-height: 44px;
+  }
+}
 
 .kun-wknav{ display:flex; align-items:center; gap:6px; margin:0; }
 .kun-wklabel{ font-size:12px; font-weight:700; color:var(--text-2); min-width:104px; text-align:center; }
@@ -1384,140 +1540,6 @@ label.field > span{ display:block; font-size:12.5px; color:var(--hint); font-wei
 .pk-bar{ position:sticky; bottom:0; background:var(--bg-elev); padding:10px 0 2px;
   margin-top:8px; border-top:1px solid var(--border-soft); }
 
-/* ---------- Bosh sahifa: o'ng tomondagi tezkor tortma ----------
-   O'ng chekkada nozik "|" tutqich turadi; bosib chapga tortilsa (yoki
-   shunchaki bosilsa) panel chiqadi. Butun blok BIRGA suriladi — shuning
-   uchun tutqich doim panel yonida qoladi va yopiq holatda ham ko'rinadi. */
-/* MUHIM: kenglik BITTA qiymat, media-query bilan o'zgarmaydi. Sabab:
-   `transform` shu o'zgaruvchiga bog'langan va u animatsiyalanadi — qiymat
-   breakpointda o'zgarsa, panel ochil/* ============================================================
-   BOSH SAHIFA: O'NG TOMONDAGI TEZKOR VA SILLIQ TORTMA (DRAWER)
-   ============================================================ */
-.hdw{
-  position:fixed; right:0; top:50%; z-index:90;
-  display:flex; align-items:center;
-  transform:translateY(-50%) translateX(var(--hdw-w));
-  transition:transform .32s cubic-bezier(0.16, 1, 0.3, 1);
-  -webkit-user-select:none; user-select:none; -webkit-touch-callout:none;
-  --hdw-w:270px;
-}
-.hdw.open{ transform:translateY(-50%) translateX(0); }
-.hdw.drag{ transition:none; }
-
-/* Dastak (Pull Handle) - Bilinar-bilinmas, nozik va uzunroq Edge tab */
-.hdw-handle{
-  position:relative;
-  flex-shrink:0; width:10px; height:110px; padding:0;
-  display:flex; align-items:center; justify-content:center;
-  background:linear-gradient(145deg, rgba(30, 41, 59, 0.75), rgba(15, 23, 42, 0.85));
-  backdrop-filter:blur(16px); -webkit-backdrop-filter:blur(16px);
-  color:var(--hint);
-  border:1px solid rgba(255, 255, 255, 0.12); border-right:none;
-  border-radius:14px 0 0 14px;
-  box-shadow:-2px 0 10px rgba(0,0,0,.25);
-  cursor:grab; touch-action:none;
-  opacity:0.38;
-  transition:width .24s cubic-bezier(0.16, 1, 0.3, 1), height .24s cubic-bezier(0.16, 1, 0.3, 1), opacity .24s ease, background .24s, box-shadow .24s;
-  overflow:hidden;
-}
-.hdw-handle::before{
-  content:''; position:absolute;
-  top:-12px; bottom:-12px; left:-20px; right:0;
-  cursor:pointer;
-}
-.hdw-handle:hover,
-.hdw.open .hdw-handle{
-  width:28px; height:145px;
-  opacity:1;
-  background:linear-gradient(145deg, rgba(30, 41, 59, 0.95), rgba(15, 23, 42, 0.98));
-  color:var(--text);
-  box-shadow:-6px 0 24px rgba(99, 102, 241, 0.35), inset 1px 1px 0 rgba(255,255,255,0.2);
-  border-color:rgba(99, 102, 241, 0.4);
-}
-.hdw-handle:active{ cursor:grabbing; transform:scale(0.96); }
-
-/* Ambient gradient glow on handle */
-.hdw-handle-glow{
-  position:absolute; top:0; left:0; right:0; bottom:0;
-  background:radial-gradient(circle at 10% 50%, rgba(99, 102, 241, 0.3), transparent 70%);
-  pointer-events:none; opacity:0; transition:opacity .25s;
-}
-.hdw-handle:hover .hdw-handle-glow,
-.hdw.open .hdw-handle-glow{ opacity:1; }
-
-.hdw-handle-inner{
-  position:relative; z-index:2;
-  display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px;
-}
-.hdw-arrow-ic{
-  display:flex; align-items:center; justify-content:center;
-  color:var(--accent);
-  opacity:0; transform:scale(0.6);
-  transition:all .22s cubic-bezier(0.16, 1, 0.3, 1);
-}
-.hdw-handle:hover .hdw-arrow-ic,
-.hdw.open .hdw-arrow-ic{
-  opacity:1; transform:scale(1);
-}
-.hdw.open .hdw-arrow-ic{
-  transform:rotate(180deg);
-  color:var(--warn, #f59e0b);
-}
-
-.hdw-pill{
-  display:block; width:3px; height:46px; border-radius:99px;
-  background:linear-gradient(180deg, var(--accent), var(--purple, #a855f7));
-  opacity:.7;
-  transition:all .24s;
-}
-.hdw-handle:hover .hdw-pill{
-  height:38px; opacity:1;
-  box-shadow:0 0 10px rgba(99, 102, 241, 0.5);
-}
-.hdw.open .hdw-pill{
-  background:var(--warn, #f59e0b);
-  box-shadow:0 0 10px rgba(245, 158, 11, 0.5);
-  height:34px;
-}
-
-/* Tortma paneli */
-.hdw-panel{
-  width:var(--hdw-w); box-sizing:border-box;
-  background:linear-gradient(175deg, rgba(23, 30, 46, 0.97), rgba(15, 20, 32, 0.99));
-  backdrop-filter:blur(30px); -webkit-backdrop-filter:blur(30px);
-  border:1px solid rgba(255, 255, 255, 0.12); border-right:none;
-  border-radius:20px 0 0 20px; padding:16px 14px;
-  box-shadow:-16px 0 44px rgba(0,0,0,.45);
-  max-height:82vh; overflow-y:auto;
-}
-.hdw-title{
-  display:flex; align-items:center; justify-content:space-between;
-  font-size:11px; font-weight:800; letter-spacing:.8px; text-transform:uppercase;
-  color:var(--hint); margin:0 0 12px 4px; padding-bottom:6px;
-  border-bottom:1px solid var(--border-soft);
-}
-.hdw-row{
-  display:flex; align-items:center; gap:12px; width:100%; text-align:left;
-  padding:10px 8px; background:none; border:none;
-  border-bottom:1px solid rgba(255,255,255,0.05); color:var(--text);
-  border-radius:10px; transition:all .18s ease;
-  cursor:pointer;
-}
-.hdw-row:last-child{ border-bottom:none; }
-.hdw-row:hover{
-  background:rgba(255,255,255,0.07);
-  transform:translateX(-3px);
-}
-.hdw-row:active{ opacity:.6; transform:scale(.97); }
-.hdw-ic{
-  flex-shrink:0; width:34px; height:34px; border-radius:10px;
-  display:flex; align-items:center; justify-content:center;
-  box-shadow:0 2px 8px rgba(0,0,0,0.18);
-}
-.hdw-m{ min-width:0; flex:1; }
-.hdw-m b{ display:block; font-size:13.5px; font-weight:650; line-height:1.25; color:var(--text); overflow-wrap:anywhere; }
-.hdw-m span{ display:block; font-size:11px; color:var(--hint); margin-top:2px; }
-
 /* --- Deadline: vaqt progressi --- */
 .dl2{ padding:13px 0; border-bottom:1px solid var(--border-soft); }
 .dl2:last-child{ border-bottom:none; }
@@ -1545,20 +1567,10 @@ label.field > span{ display:block; font-size:12.5px; color:var(--hint); font-wei
 .hm-stats{ display:flex; gap:14px; font-size:11.5px; color:var(--hint); font-weight:600; }
 .hm-stats b{ color:var(--text-2); }
 
-/* 12 oy DOIM bitta qatorda. Katak o'lchami home.js'da hisoblanadi: ekranga
-   sig'sa kengayadi, sig'masa eng kichik o'lchamda qolib qator gorizontal
-   SILJIYDI (telefon). Kataklarni ekranga tiqishtirib maydalashtirmaymiz. */
 .hm-wrap{ width:100%; margin-top:10px; }
-/* Siljitish YO'Q: ko'rsatiladigan oylar soni ekranga qarab tanlanadi
-   (home.js `monthsToShow` — telefonda 6, kengroqda 12), shuning uchun
-   qator doim to'liq sig'adi. */
 .hm-row{ display:flex; align-items:flex-start; gap:6px; }
 .hm-mo{ flex:0 0 auto; }
 .hm-mo-grid{ display:grid; grid-auto-flow:column; }
-/* Katak rangi — kunlik Boostday vazifa foizi bo'yicha 4 daraja (home.js
-   `heatLevel`): 50-69% miltillovchi yashil, 70-79% ochroq yashil, 80-99%
-   yashil, 100% to'q yashil. Har daraja ANIQ farqlansin deb to'q-och
-   zanjiri emas, alohida rang tanlangan — "bir qarashda" ajratish uchun. */
 .hm-mo-grid i{ width:100%; height:100%; border-radius:2.5px; background:var(--card-2); display:block; }
 .hm-mo-grid i[data-l="1"]{ background:#86efac; }               /* 50% — miltillovchi yashil */
 .hm-mo-grid i[data-l="2"]{ background:#4ade80; }                /* 70% — ochroq yashil */
@@ -1579,7 +1591,7 @@ label.field > span{ display:block; font-size:12.5px; color:var(--hint); font-wei
   .hm-stats{ gap:10px; font-size:10.5px; }
 }
 
-/* ---------- Kunlik statistika (bosh sahifa pastidagi halqalar) ---------- */
+/* ---------- Kunlik statistika (profil halqalari) ---------- */
 .wd-card{
   display:flex; align-items:center; gap:18px; flex-wrap:wrap;
   background:var(--card); border:1px solid var(--border-soft);
@@ -1609,13 +1621,6 @@ label.field > span{ display:block; font-size:12.5px; color:var(--hint); font-wei
   .wd-sub{ min-width:0; width:100%; }
 }
 
-/* --- Desktop: ikki ustun --- */
-@media (min-width:980px){
-  .hgrid{ display:grid; grid-template-columns:minmax(0,1fr) 340px; gap:40px; align-items:start; }
-  .hgrid-side{ position:sticky; top:28px; }
-}
-
-
 /* ---------- Brend plitkasi (rangli belgi) ----------
    Rasmiy brend rangi + qisqa harf. Chiziqli bir rangli ikonalar o'rniga
    bo'limlarni bir qarashda ajratish uchun. */
@@ -1629,7 +1634,7 @@ label.field > span{ display:block; font-size:12.5px; color:var(--hint); font-wei
    Rang temadan olinadi (--accent): qorong'uda to'q sariq, avto/yorug'da
    yashil. Ilgari har bo'lim o'z rangida edi — foydalanuvchi bitta,
    tizim rangi bo'lishini so'radi. */
-.side-link .app-icon,.botnav a .app-icon{
+.botnav a .app-icon{
   width:34px; height:34px; border-radius:10px;
   display:inline-flex; align-items:center; justify-content:center;
   flex-shrink:0;
@@ -1637,7 +1642,7 @@ label.field > span{ display:block; font-size:12.5px; color:var(--hint); font-wei
   color:var(--accent);
   transition:background .15s ease, color .15s ease;
 }
-.side-link.active .app-icon,.botnav a.active .app-icon{
+.botnav a.active .app-icon{
   background:var(--accent);
   color:var(--accent-ink);
 }
@@ -1646,7 +1651,7 @@ label.field > span{ display:block; font-size:12.5px; color:var(--hint); font-wei
 .li-ic{ border-radius:10px; }
 
 
-/* Faollik karuseli (bosh sahifa) */
+/* Faollik karuseli */
 .hm-nav{ display:flex; align-items:center; justify-content:space-between; gap:10px; margin:0 2px 10px; }
 .hm-arrow{
   width:26px; height:26px; border-radius:8px; flex-shrink:0;
@@ -1803,12 +1808,6 @@ label.field > span{ display:block; font-size:12.5px; color:var(--hint); font-wei
 .bo-check.done{ background:var(--success-soft); border-color:transparent; }
 .bo-ttext{ flex:1; padding:8px 10px; font-size:14px; }
 
-/* ---------- Coding: texnologiya sahifasi ---------- */
-.tc-hero{ border-radius:var(--radius-lg); padding:20px; text-align:center; margin-bottom:8px; }
-.tc-hero-ic{ width:48px; height:48px; border-radius:15px; display:flex; align-items:center; justify-content:center; margin:0 auto 12px; }
-.tc-hero-r{ font-size:17px; font-weight:700; line-height:1.35; }
-.tc-hero-g{ font-size:12px; color:var(--hint); font-weight:600; margin-top:5px; }
-
 /* ---------- Sport: mashq sahifasi ---------- */
 .ex-hero{
   background:linear-gradient(135deg, var(--accent-soft), var(--card));
@@ -1826,36 +1825,9 @@ label.field > span{ display:block; font-size:12.5px; color:var(--hint); font-wei
 .ex-media.ex-link{ display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px;
   color:var(--accent); font-size:12.5px; font-weight:700; text-decoration:none; }
 
-/* Mashq ro'yxatidagi kichik rasm (media bo'lsa) */
-.ex-thumb{ width:29px; height:29px; border-radius:9px; object-fit:cover; flex-shrink:0; border:1px solid var(--border); background:var(--card-2); }
-
 /* ---------- Sport: bajarildi belgisi ---------- */
 .sp-log{ color:var(--hint); border:1px solid var(--border); }
 .sp-log.done{ background:var(--success-soft); color:var(--success); border-color:transparent; }
-
-/* ---------- Sport: kategoriya grid (haqiqiy rasmlar bilan) ----------
-   Realistik foto kichik ro'yxat ikonida (29px) o'qilmaydi, shuning uchun
-   kategoriyalar ro'yxat emas, kvadrat rasm-plitkalar ko'rinishida. */
-.sp-grid{ display:grid; grid-template-columns:repeat(2,1fr); gap:10px; }
-@media (min-width:620px){ .sp-grid{ grid-template-columns:repeat(3,1fr); } }
-@media (min-width:980px){ .sp-grid{ grid-template-columns:repeat(4,1fr); } }
-
-.sp-tile{ position:relative; display:block; padding:0; text-align:left; overflow:hidden;
-  aspect-ratio:1; border-radius:14px; border:1px solid var(--border);
-  background:var(--card-2); cursor:pointer; -webkit-tap-highlight-color:transparent; }
-.sp-tile:active{ transform:scale(.985); }
-.sp-tile img{ width:100%; height:100%; object-fit:cover; display:block; }
-
-/* Rasm yo'q kategoriya — eski uslubdagi rangli belgi (zaxira ko'rinish) */
-.sp-tile .sp-fb{ width:100%; height:100%; display:flex; align-items:center; justify-content:center; }
-
-/* Nom o'qilishi uchun pastdan qorayuvchi qatlam */
-.sp-tile .sp-ov{ position:absolute; left:0; right:0; bottom:0; padding:10px 11px;
-  background:linear-gradient(to top, rgba(6,8,11,.93), rgba(6,8,11,.6) 55%, rgba(6,8,11,0)); }
-.sp-tile .sp-n{ font-size:14px; font-weight:650; color:#fff; line-height:1.25; }
-.sp-tile .sp-c{ font-size:11.5px; color:rgba(255,255,255,.72); margin-top:1px; }
-/* Kategoriya rangi — yupqa yuqori chiziq (rang kodlash saqlanadi) */
-.sp-tile .sp-bar{ position:absolute; left:0; right:0; top:0; height:3px; }
 
 /* ---------- Kun hisobi: rang tanlash ---------- */
 .k-col{ width:30px; height:30px; border-radius:9px; border:2px solid transparent; padding:0; }
@@ -1876,7 +1848,7 @@ label.field > span{ display:block; font-size:12.5px; color:var(--hint); font-wei
   cursor:pointer; white-space:nowrap; transition:all .15s;
 }
 .chip.active{
-  background:var(--accent); color:#fff; border-color:var(--accent);
+  background:var(--accent); color:var(--accent-ink); border-color:var(--accent);
 }
 .chip:hover:not(.active){ border-color:var(--accent); color:var(--accent); }
 
@@ -2175,47 +2147,6 @@ label.field > span{ display:block; font-size:12.5px; color:var(--hint); font-wei
   .rd-h2{ font-size:17px; }                          /* 16 x 1.06 */
 }
 
-/* ============================================================
-   Bo'lim g'ildiragi (nav dial) — pastki paneldagi tugmani bosib turib
-   barmoqni o'ngga/chapga surganda chiqadi (iPhone kamerasi kabi).
-   Tanlangan bo'lim doim MARKAZDA turadi, lenta esa uning ostidan siljiydi.
-   ============================================================ */
-.nav-dial{
-  position:fixed; left:0; right:0; z-index:150;
-  bottom:calc(var(--nav-h) + var(--safe-b));
-  padding:14px 0 16px;
-  background:linear-gradient(to top, var(--bg-elev) 62%, rgba(0,0,0,0));
-  overflow:hidden; pointer-events:none;
-  opacity:0; transform:translateY(10px); transition:opacity .16s ease, transform .16s ease;
-}
-.nav-dial.show{ opacity:1; transform:none; }
-
-.nd-strip{
-  display:flex; align-items:center; gap:6px; width:max-content;
-  transition:transform .13s cubic-bezier(.25,.9,.3,1);
-}
-.nd-item{
-  display:flex; flex-direction:column; align-items:center; gap:5px;
-  min-width:86px; padding:6px 8px; border-radius:14px;
-  color:var(--hint); opacity:.45; transform:scale(.86);
-  transition:opacity .13s ease, transform .13s ease, color .13s ease;
-}
-.nd-item .nd-n{ font-size:11.5px; font-weight:650; white-space:nowrap; }
-.nd-item.on{
-  color:var(--accent); opacity:1; transform:scale(1);
-  background:var(--accent-soft);
-}
-
-/* Markazdagi tanlov chizig'i — g'ildirakning "o'qi" */
-.nav-dial::after{
-  content:''; position:absolute; left:50%; bottom:6px;
-  width:26px; height:3px; margin-left:-13px; border-radius:99px;
-  background:var(--accent);
-}
-
-/* Desktopda jest yo'q (sichqoncha bilan sidebar qulayroq) */
-@media (min-width:920px){ .nav-dial{ display:none; } }
-
 /* Bo'lim halqalari ko'p bo'lsa yangi qatorga o'tsin (bot guruhlari soni
    oldindan noma'lum — 2 ta ham, 6 ta ham bo'lishi mumkin). */
 .wd-sub{ flex-wrap:wrap; row-gap:14px; }
@@ -2323,7 +2254,7 @@ label.field > span{ display:block; font-size:12.5px; color:var(--hint); font-wei
 }
 
 /* ============================================================
-   Bildirishnomalar (notify.js) — bosh sahifa yuqorisidagi qo'ng'iroq
+   Bildirishnomalar (notify.js) — profil yuqorisidagi qo'ng'iroq
    ============================================================ */
 .h-top{ display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:16px; }
 .h-top-actions{ display:flex; align-items:center; gap:8px; flex-shrink:0; }
@@ -2509,9 +2440,6 @@ label.field > span{ display:block; font-size:12.5px; color:var(--hint); font-wei
             transition:width .5s cubic-bezier(.25,.9,.3,1); }
 
 
-.wk-th{ position:relative; width:76px; height:50px; flex-shrink:0;
-        border-radius:9px; overflow:hidden; background:var(--border-soft); }
-.wk-th img{ width:100%; height:100%; object-fit:cover; display:block; }
 .wk-row.done .wk-row.done .wk-row.lock .wk-n, .wk-row.lock .wk-row.lock 
 /* --- Ko'nikma sahifasi --- */
 .wk-badge{
@@ -2558,13 +2486,12 @@ label.field > span{ display:block; font-size:12.5px; color:var(--hint); font-wei
 
 @media (min-width:980px){
   .wk-video{ max-width:640px; }
-  .wk-th{ width:104px; height:66px; }
 }
 
 /* ============================================================
    Kunlik odatlar (habits.js)
    ============================================================ */
-/* Bosh sahifadagi panelning CHAP YUQORI burchagidagi kichik halqa */
+/* Profildagi panelning CHAP YUQORI burchagidagi kichik halqa */
 /* Odat yo'q bo'lsa slot butunlay yo'qoladi — bo'sh joy ham qolmaydi */
 .hb-slot:empty{ display:none; }
 /* Telefonda halqa kartaning chap yuqori burchagida "suzib" turadi
@@ -2610,20 +2537,6 @@ label.field > span{ display:block; font-size:12.5px; color:var(--hint); font-wei
 .hb-check:disabled{ opacity:.35; cursor:default; }
 .hb-row.done .hb-check{ background:var(--teal); border-color:var(--teal); }
 
-/* Qo'ng'iroq panelidagi "Bugungi odatlar" — bu yerda qator qisqa:
-   faqat belgilash katakchasi, nom va vaqt. `.hb-check` shakli
-   odatlar bo'limi bilan bir xil qoladi, shunda ikkalasi bir narsa
-   ekani ko'rinib turadi. */
-.nt-hb-head{ display:flex; align-items:center; justify-content:space-between; gap:8px; }
-.nt-hb-all{
-  background:none; border:0; padding:0; cursor:pointer;
-  color:var(--accent); font-size:11.5px; font-weight:700;
-  text-transform:none; letter-spacing:0;
-}
-.nt-hb-row{ gap:10px; }
-.nt-hb-row.done .hb-check{ background:var(--teal); border-color:var(--teal); }
-.nt-hb-row.done .li-title{ color:var(--hint); text-decoration:line-through; }
-.nt-hb-row .li-sub{ font-family:var(--mono); font-size:11.5px; color:var(--teal); font-weight:700; }
 .hb-main{ flex:1; min-width:0; background:none; border:0; padding:0; text-align:left;
           cursor:pointer; color:inherit; }
 .hb-t{ display:inline-block; font-family:var(--mono); font-size:12px; font-weight:800;
@@ -2652,319 +2565,10 @@ label.field > span{ display:block; font-size:12.5px; color:var(--hint); font-wei
 }
 .hb-push.warn > span[data-icon]{ color:var(--warn); }
 
-/* Workout ro'yxati Sport uslubida — chapda rasm, o'ngda belgi.
-   `.wk-th` YouTube darsligining old ko'rinishi uchun (16:9). */
-.wk-th{
-  width:64px; height:44px; flex-shrink:0; border-radius:8px;
-  overflow:hidden; background:var(--border-soft); display:block;
-}
-.wk-th img{ width:100%; height:100%; object-fit:cover; display:block; }
 .wk-ru{ font-family:var(--mono); font-size:10.5px; letter-spacing:.2px; opacity:.75; }
 .wk-ru-big{
   font-family:var(--mono); font-size:12px; color:var(--hint);
   margin:0 1px 14px; letter-spacing:.2px;
-}
-@media (min-width:980px){ .wk-th{ width:92px; height:60px; } }
-
-/* =========================================================
-   INSTAGRAM STYLE HOME (STORIES & REELS FEED)
-   ========================================================= */
-.ig-home-wrap {
-  max-width: 680px;
-  margin: 0 auto;
-  padding-bottom: 24px;
-}
-
-/* Instagram Header */
-.ig-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 4px 4px 14px;
-  margin-bottom: 6px;
-}
-.ig-brand {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.ig-logo-text {
-  font-size: 26px;
-  font-weight: 900;
-  letter-spacing: -0.8px;
-  background: linear-gradient(135deg, #ff7a00, #ff0169, #d300c5, #7638fa);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-}
-.ig-sparkle {
-  color: #ff7a00;
-  animation: igSparklePulse 2s infinite ease-in-out;
-}
-@keyframes igSparklePulse {
-  0%, 100% { transform: scale(1) rotate(0deg); opacity: 0.85; }
-  50% { transform: scale(1.2) rotate(15deg); opacity: 1; }
-}
-.ig-actions {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.ig-btn-icon {
-  width: 38px;
-  height: 38px;
-  border-radius: 50%;
-  border: 1px solid var(--border-soft);
-  background: var(--card);
-  color: var(--text);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  transition: all .2s;
-}
-.ig-btn-icon:hover {
-  background: var(--card-hover, var(--border-soft));
-  transform: scale(1.05);
-}
-
-/* Instagram Stories Carousel */
-.ig-stories-carousel {
-  overflow-x: auto;
-  overflow-y: hidden;
-  padding: 4px 0 16px;
-  margin: 0 -12px 12px;
-  scrollbar-width: none;
-  -webkit-overflow-scrolling: touch;
-}
-.ig-stories-carousel::-webkit-scrollbar { display: none; }
-.ig-stories-track {
-  display: flex;
-  gap: 16px;
-  padding: 0 16px;
-  min-width: max-content;
-}
-.ig-story-bubble {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  cursor: pointer;
-  width: 72px;
-  transition: transform .2s ease;
-}
-.ig-story-bubble:hover {
-  transform: translateY(-2px);
-}
-.ig-story-bubble:active {
-  transform: scale(0.95);
-}
-.ig-story-ring {
-  width: 68px;
-  height: 68px;
-  border-radius: 50%;
-  padding: 2.5px;
-  background: linear-gradient(45deg, #f09433 0%, #e6683c 25%, #dc2743 50%, #cc2366 75%, #bc1888 100%);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  box-shadow: 0 4px 12px rgba(220, 39, 67, 0.25);
-}
-.ig-story-avatar {
-  width: 100%;
-  height: 100%;
-  border-radius: 50%;
-  border: 2.5px solid var(--bg);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #fff;
-  font-size: 14px;
-  font-weight: 900;
-  letter-spacing: -0.3px;
-  box-shadow: inset 0 0 4px rgba(0,0,0,0.15);
-}
-.ig-story-name {
-  font-size: 11.5px;
-  font-weight: 600;
-  color: var(--text);
-  text-align: center;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 72px;
-}
-
-/* =========================================================
-   WSTORE USLUBIDAGI BOSHQARUV (FILTR + QIDIRUV + CHIPLAR)
-   ========================================================= */
-.ws-ctrl-bar {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 12px;
-}
-.ws-filter-trigger-btn {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-shrink: 0;
-  padding: 9px 14px;
-  border-radius: 12px;
-  background: var(--card);
-  border: 1px solid var(--border-strong, var(--border));
-  color: var(--text);
-  font-size: 13.5px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all .2s;
-  box-shadow: 0 1px 4px rgba(0,0,0,0.05);
-}
-.ws-filter-trigger-btn:hover {
-  background: var(--card-hover, var(--border-soft));
-  border-color: var(--accent);
-}
-.ws-badge {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 20px;
-  height: 20px;
-  padding: 0 5px;
-  border-radius: 9999px;
-  background: var(--accent);
-  color: #fff;
-  font-size: 11px;
-  font-weight: 700;
-}
-
-.ws-search-wrap {
-  position: relative;
-  flex: 1;
-  display: flex;
-  align-items: center;
-}
-.ws-search-ic {
-  position: absolute;
-  left: 12px;
-  color: var(--hint);
-  pointer-events: none;
-}
-.ws-search-input {
-  width: 100%;
-  padding: 9px 34px 9px 34px;
-  border-radius: 12px;
-  border: 1px solid var(--border-strong, var(--border));
-  background: var(--card);
-  color: var(--text);
-  font-size: 13.5px;
-  outline: none;
-  transition: border-color .2s;
-}
-.ws-search-input:focus {
-  border-color: var(--accent);
-}
-.ws-search-clear {
-  position: absolute;
-  right: 8px;
-  background: transparent;
-  border: none;
-  color: var(--hint);
-  font-size: 18px;
-  width: 24px;
-  height: 24px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  border-radius: 50%;
-}
-
-/* Wstore Sub Chips Row */
-
-/* =========================================================
-   WSTORE FILTER MODAL (ACCORDION CARD & SECTIONS)
-   ========================================================= */
-.ws-filter-modal-wrap {
-  padding: 4px 0 10px;
-}
-.ws-filter-card {
-  border-radius: 20px;
-  border: 1px solid var(--border);
-  background: var(--card);
-  box-shadow: 0 8px 30px rgba(0,0,0,0.08);
-  overflow: hidden;
-  margin-bottom: 16px;
-}
-.ws-filter-card-inner {
-  padding: 16px 18px;
-}
-
-.ws-sec {
-  margin-top: 16px;
-  border-top: 1px solid var(--border-soft);
-  padding-top: 16px;
-}
-.ws-sec.first {
-  margin-top: 0;
-  border-top: none;
-  padding-top: 0;
-}
-.ws-sec-title {
-  margin: 0 0 10px;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 11.5px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  color: var(--hint);
-}
-.ws-sec-bar {
-  width: 2.5px;
-  height: 12px;
-  border-radius: 9999px;
-  background: var(--accent);
-  opacity: 0.65;
-}
-.ws-sec-body {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-/* Radio & Check Rows (Wstore Style) */
-/* Filtr qatoridagi izoh — variant nima qilishini bir qatorda aytadi.
-   "So'zlarni juftlash" va "Ma'noni juftlash" nomining o'zidan farqi
-   bilinmaydi, shuning uchun misol ko'rsatiladi. */
-.ws-row-hint {
-  display: block; font-style: normal; font-weight: 500;
-  font-size: 11px; color: var(--hint); margin-top: 2px; line-height: 1.35;
-}
-.ws-radio-row, .ws-check-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 7px 8px;
-  margin: 0 -8px;
-  border-radius: 10px;
-  font-size: 13.5px;
-  color: var(--text-2);
-  cursor: pointer;
-  transition: all .16s ease;
-}
-.ws-radio-row:hover, .ws-check-row:hover {
-  background: var(--card-hover, var(--border-soft));
-  color: var(--text);
-}
-.ws-row-label {
-  flex: 1;
-  font-weight: 500;
-}
-.ws-row-icon {
-  color: var(--hint);
-  display: flex;
-  align-items: center;
 }
 
 /* Custom Radio Circle */
@@ -2988,205 +2592,6 @@ label.field > span{ display:block; font-size:12.5px; color:var(--hint); font-wei
   height: 9px;
   border-radius: 50%;
   background: var(--accent);
-}
-
-/* Custom Checkbox */
-.ws-check-box {
-  width: 17px;
-  height: 17px;
-  border-radius: 5px;
-  border: 1.5px solid var(--border-strong, var(--border));
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  background: transparent;
-  color: #fff;
-  transition: all .16s ease;
-}
-.ws-check-box.checked {
-  border-color: var(--accent);
-  background: var(--accent);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 25%, transparent);
-}
-
-/* Wstore pastki urg'u chizig'i */
-.ws-accent-line {
-  height: 3px;
-  width: 100%;
-  background: linear-gradient(90deg, transparent 0%, color-mix(in srgb, var(--accent) 50%, transparent) 50%, transparent 100%);
-}
-
-/* Wstore Modal Footer */
-.ws-modal-footer {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding-top: 4px;
-}
-.ws-clear-btn {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  border-radius: 12px;
-  border: 1px solid var(--border-strong, var(--border));
-  background: var(--card);
-  color: var(--text-2);
-  font-size: 13.5px;
-  font-weight: 600;
-  padding: 11px 16px;
-  cursor: pointer;
-  transition: all .2s;
-}
-.ws-clear-btn:hover {
-  border-color: var(--accent);
-  color: var(--text);
-}
-.ws-apply-btn {
-  flex: 1;
-  border-radius: 12px;
-  background: var(--accent);
-  color: #fff;
-  font-size: 14px;
-  font-weight: 700;
-  padding: 11px 20px;
-  border: none;
-  cursor: pointer;
-  transition: all .2s;
-  box-shadow: 0 2px 10px color-mix(in srgb, var(--accent) 35%, transparent);
-}
-.ws-apply-btn:hover {
-  filter: brightness(1.08);
-}
-
-/* Instagram Feed & Post Cards */
-.ig-feed {
-  display: flex;
-  flex-direction: column;
-  gap: 22px;
-}
-.ig-feed-loader {
-  padding: 40px 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 12px;
-  color: var(--hint);
-  font-size: 13.5px;
-}
-
-/* =========================================================
-   PREMIUM REELS WORD CARD STYLES
-   ========================================================= */
-.ig-post-card {
-  position: relative;
-  background: var(--card);
-  border: 1px solid var(--border-strong, var(--border));
-  border-radius: 22px;
-  overflow: hidden;
-  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.06);
-  transition: transform .22s cubic-bezier(0.16, 1, 0.3, 1), box-shadow .22s cubic-bezier(0.16, 1, 0.3, 1);
-}
-.ig-post-card:hover {
-  transform: translateY(-3px);
-  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.1);
-}
-.ig-card-ambient {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 4px;
-  background: linear-gradient(90deg, var(--accent), #a855f7);
-}
-
-.ig-post-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 14px 16px 10px;
-}
-.ig-post-author {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.ig-post-avatar {
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  box-shadow: 0 3px 10px rgba(0,0,0,0.15);
-  flex-shrink: 0;
-}
-.ig-post-avatar span {
-  font-size: 12.5px;
-  font-weight: 900;
-  letter-spacing: -0.3px;
-  color: #fff;
-  text-shadow: 0 1px 3px rgba(0,0,0,0.3);
-}
-.ig-post-name {
-  font-size: 13.5px;
-  font-weight: 800;
-  color: var(--text);
-  display: flex;
-  align-items: center;
-  gap: 5px;
-}
-.ig-verified {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background: #0095f6;
-  color: #fff;
-  font-size: 9px;
-  font-weight: 900;
-}
-.ig-post-sub {
-  font-size: 11px;
-  color: var(--hint);
-  margin-top: 1px;
-}
-
-.ig-post-more {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 5px 11px;
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--card) 90%, var(--border-soft));
-  border: 1px solid var(--border-strong, var(--border));
-  color: var(--text-2);
-  font-size: 12px;
-  font-weight: 700;
-  cursor: pointer;
-  transition: all .2s;
-}
-.ig-post-more:hover {
-  background: var(--card-hover, var(--border-soft));
-  color: var(--text);
-}
-.ig-post-more.mastered {
-  color: #10b981 !important;
-  background: rgba(16, 185, 129, 0.12) !important;
-  border-color: rgba(16, 185, 129, 0.4) !important;
-}
-
-/* Reel / Word Stage Body */
-.ig-post-body {
-  position: relative;
-  padding: 20px 20px 18px;
-  background: color-mix(in srgb, var(--card) 94%, var(--accent) 6%);
-  border-top: 1px solid var(--border-soft);
-  border-bottom: 1px solid var(--border-soft);
-  cursor: pointer;
-  user-select: none;
 }
 
 .vr-screen-flow {
@@ -3253,38 +2658,6 @@ label.field > span{ display:block; font-size:12.5px; color:var(--hint); font-wei
   font-weight: 700;
 }
 
-/* Details Accordion */
-.vr-details-accordion {
-  margin-top: 6px;
-}
-.vr-details-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 6px 12px;
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--card) 85%, var(--border-soft));
-  border: 1px solid var(--border-strong, var(--border));
-  color: var(--text-2);
-  font-size: 12px;
-  font-weight: 700;
-  cursor: pointer;
-  transition: all .2s;
-}
-.vr-details-btn:hover {
-  background: var(--card-hover, var(--border-soft));
-  color: var(--text);
-}
-.vr-details-content {
-  display: none;
-  flex-direction: column;
-  gap: 10px;
-  margin-top: 12px;
-  animation: vrFadeIn .2s ease;
-}
-.vr-details-content.open {
-  display: flex;
-}
 @keyframes vrFadeIn {
   from { opacity: 0; transform: translateY(-4px); }
   to { opacity: 1; transform: translateY(0); }
@@ -3379,932 +2752,8 @@ label.field > span{ display:block; font-size:12.5px; color:var(--hint); font-wei
 }
 .vr-quote-audio-btn:hover {
   background: var(--accent);
-  color: #fff;
+  color: var(--accent-ink);
 }
-
-/* Sound Wave Play Button & Equalizer */
-.ig-sound-wave-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  padding: 8px 14px;
-  border-radius: 14px;
-  background: var(--card);
-  border: 1px solid var(--border-strong, var(--border));
-  color: var(--accent);
-  cursor: pointer;
-  transition: all .2s;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.06);
-  flex-shrink: 0;
-}
-.ig-sound-wave-btn:hover {
-  background: var(--accent);
-  color: #fff;
-  border-color: var(--accent);
-  transform: scale(1.05);
-}
-.ig-sound-wave {
-  display: flex;
-  align-items: center;
-  gap: 2.5px;
-  height: 12px;
-}
-.ig-sound-wave .bar {
-  width: 2.5px;
-  height: 4px;
-  background: currentColor;
-  border-radius: 2px;
-  transition: height .2s;
-}
-.ig-sound-wave-btn.playing .ig-sound-wave .bar:nth-child(1) { animation: soundWave 0.6s infinite ease-in-out alternate; }
-.ig-sound-wave-btn.playing .ig-sound-wave .bar:nth-child(2) { animation: soundWave 0.6s infinite ease-in-out 0.15s alternate; }
-.ig-sound-wave-btn.playing .ig-sound-wave .bar:nth-child(3) { animation: soundWave 0.6s infinite ease-in-out 0.3s alternate; }
-.ig-sound-wave-btn.playing .ig-sound-wave .bar:nth-child(4) { animation: soundWave 0.6s infinite ease-in-out 0.45s alternate; }
-@keyframes soundWave {
-  0% { height: 3px; }
-  100% { height: 12px; }
-}
-
-/* Action Bar */
-.ig-post-actions {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 11px 16px;
-}
-.ig-actions-left {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-}
-.ig-quiz-act-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-.ig-act-badge-text {
-  font-size: 12px;
-  font-weight: 800;
-  color: var(--text-2);
-}
-.ig-ex-head {
-  font-size: 11.5px;
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  color: var(--accent);
-  margin-bottom: 4px;
-}
-.ig-ex-body {
-  font-size: 14px;
-  font-weight: 500;
-  color: var(--text);
-  line-height: 1.45;
-  margin-bottom: 8px;
-}
-.ig-ex-audio {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 4px 10px;
-  border-radius: 8px;
-  background: var(--card);
-  border: 1px solid var(--border-soft);
-  color: var(--text);
-  font-size: 11.5px;
-  font-weight: 700;
-  cursor: pointer;
-  transition: all .2s;
-}
-.ig-ex-audio:hover {
-  background: var(--accent);
-  color: #fff;
-}
-
-/* Post Actions */
-.ig-post-actions {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 12px 16px;
-}
-.ig-actions-left {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-}
-.ig-act-btn {
-  background: transparent;
-  border: none;
-  color: var(--text);
-  cursor: pointer;
-  padding: 4px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: transform .15s ease, color .15s ease;
-}
-.ig-act-btn:active {
-  transform: scale(1.25);
-}
-.ig-act-btn.liked {
-  color: #ef4444;
-  animation: heartPop .35s ease;
-}
-.ig-act-btn.saved {
-  color: var(--accent);
-}
-@keyframes heartPop {
-  0% { transform: scale(1); }
-  50% { transform: scale(1.35); }
-  100% { transform: scale(1); }
-}
-
-/* Mini Stats Bar */
-.ig-stats-bar {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  overflow-x: auto;
-  scrollbar-width: none;
-  margin-bottom: 14px;
-}
-.ig-stats-bar::-webkit-scrollbar { display: none; }
-.ig-stat-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 12px;
-  border-radius: 14px;
-  background: var(--card);
-  border: 1px solid var(--border-soft);
-  font-size: 12px;
-  color: var(--text-2);
-  white-space: nowrap;
-}
-.ig-stat-pill b { color: var(--text); font-weight: 800; }
-
-.ig-post-header-actions { display: flex; align-items: center; gap: 8px; }
-.ig-post-more.mastered {
-  color: var(--green, #10b981) !important;
-  background: rgba(16, 185, 129, 0.12);
-  border-color: rgba(16, 185, 129, 0.3);
-}
-.ig-master-text {
-  font-size: 11.5px;
-  font-weight: 700;
-  margin-left: 4px;
-}
-
-/* Double-tap Speak Pulse Animation */
-.ig-tap-speak-pop {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%) scale(0);
-  width: 72px;
-  height: 72px;
-  border-radius: 50%;
-  background: color-mix(in srgb, var(--accent) 85%, transparent);
-  color: #fff;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  pointer-events: none;
-  z-index: 10;
-  opacity: 0;
-  box-shadow: 0 0 30px var(--accent);
-}
-.ig-tap-speak-pop.animate {
-  animation: igSpeakPulse .6s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
-}
-@keyframes igSpeakPulse {
-  0% { transform: translate(-50%, -50%) scale(0.3); opacity: 0; }
-  35% { transform: translate(-50%, -50%) scale(1.15); opacity: 1; }
-  70% { transform: translate(-50%, -50%) scale(1); opacity: 0.9; }
-  100% { transform: translate(-50%, -50%) scale(1.3); opacity: 0; }
-}
-
-/* Infinite Scroll Sentinel */
-.ig-infinite-sentinel {
-  padding: 30px 16px 50px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-/* Instagram Threads-Style In-Feed Courses Carousel */
-.ig-courses-carousel-card {
-  margin: 12px 14px 20px;
-  background: var(--card);
-  border: 1px solid var(--border-soft);
-  border-radius: 22px;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.12);
-  overflow: hidden;
-  position: relative;
-}
-.ig-courses-card-header {
-  padding: 16px 18px 12px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-.ig-courses-header-left {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.ig-courses-header-icon {
-  width: 32px;
-  height: 32px;
-  border-radius: 10px;
-  background: linear-gradient(135deg, #f59e0b, #ec4899);
-  color: #fff;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  box-shadow: 0 3px 10px rgba(245, 158, 11, 0.35);
-  flex-shrink: 0;
-}
-.ig-courses-header-title {
-  font-size: 14.5px;
-  font-weight: 800;
-  color: var(--text);
-  line-height: 1.25;
-}
-.ig-courses-header-sub {
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--hint);
-  margin-top: 2px;
-}
-.ig-courses-see-all-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  background: color-mix(in srgb, var(--accent) 12%, transparent);
-  color: var(--accent);
-  border: none;
-  font-size: 11.5px;
-  font-weight: 700;
-  padding: 6px 12px;
-  border-radius: 20px;
-  cursor: pointer;
-  transition: transform .15s, background .15s;
-}
-.ig-courses-see-all-btn:active {
-  transform: scale(0.95);
-  background: color-mix(in srgb, var(--accent) 20%, transparent);
-}
-.ig-courses-track {
-  display: flex;
-  gap: 14px;
-  overflow-x: auto;
-  padding: 4px 16px 18px;
-  scroll-snap-type: x mandatory;
-  -webkit-overflow-scrolling: touch;
-  scrollbar-width: none;
-}
-.ig-courses-track::-webkit-scrollbar {
-  display: none;
-}
-.ig-course-snap-item {
-  flex: 0 0 215px;
-  scroll-snap-align: start;
-}
-.ig-course-snap-card {
-  background: color-mix(in srgb, var(--card) 92%, var(--bg));
-  border: 1px solid var(--border-soft);
-  border-radius: 18px;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08);
-  transition: transform .2s, box-shadow .2s;
-}
-.ig-course-snap-card:active {
-  transform: scale(0.98);
-}
-.ig-course-snap-top {
-  height: 90px;
-  padding: 12px;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  position: relative;
-  overflow: hidden;
-}
-/* Logo bo'lgan kartada gradient KERAK EMAS — logo o'zi tanilsin.
-   Neytral fon qo'yiladi, chunki logolarning ko'pi shaffof va rangli
-   gradient ustida o'qilmay qolardi. */
-.ig-course-snap-top.has-logo {
-  background: var(--card-2);
-  border-bottom: 1px solid var(--border-soft);
-}
-.ig-course-snap-logo {
-  width: 46px; height: 46px; object-fit: contain;
-  display: block; margin: auto;
-}
-.ig-course-snap-top.has-logo .ig-course-snap-badge {
-  background: var(--card); color: var(--text-2);
-  border: 1px solid var(--border-soft);
-}
-.ig-course-snap-badge {
-  align-self: flex-start;
-  background: rgba(0, 0, 0, 0.45);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  color: #fff;
-  font-size: 10.5px;
-  font-weight: 800;
-  padding: 3px 8px;
-  border-radius: 8px;
-  letter-spacing: 0.2px;
-}
-.ig-course-snap-icon {
-  align-self: flex-end;
-  color: rgba(255, 255, 255, 0.9);
-  filter: drop-shadow(0 2px 8px rgba(0,0,0,0.3));
-}
-.ig-course-snap-body {
-  padding: 12px 14px 14px;
-  display: flex;
-  flex-direction: column;
-  flex: 1;
-}
-.ig-course-snap-title {
-  font-size: 13.5px;
-  font-weight: 800;
-  color: var(--text);
-  margin-bottom: 4px;
-  line-height: 1.3;
-}
-.ig-course-snap-sub {
-  font-size: 11px;
-  color: var(--hint);
-  line-height: 1.35;
-  margin-bottom: 10px;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  min-height: 28px;
-}
-.ig-course-snap-meta {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-bottom: 12px;
-  margin-top: auto;
-}
-.ig-course-meta-tag {
-  font-size: 10px;
-  font-weight: 700;
-  color: var(--hint);
-  background: color-mix(in srgb, var(--text) 6%, transparent);
-  padding: 2px 7px;
-  border-radius: 6px;
-}
-.ig-course-snap-cta {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  width: 100%;
-  padding: 8px 12px;
-  border-radius: 12px;
-  background: var(--accent);
-  color: #fff;
-  border: none;
-  font-size: 12px;
-  font-weight: 800;
-  cursor: pointer;
-  transition: opacity .15s, transform .15s;
-}
-.ig-course-snap-cta:active {
-  transform: scale(0.97);
-  opacity: 0.9;
-}
-/* ---------- Bosh sahifa: Juftlash karuseli ----------
-   Har bir slayd — to'liq Reel karta. Chapga/o'ngga surilsa guruhdagi
-   o'xshash so'zga o'tadi; tik yo'nalish lentaning o'zida qoladi. */
-.ig-pair-carousel { position: relative; }
-.ig-pair-track {
-  display: flex;
-  overflow-x: auto;
-  scroll-snap-type: x mandatory;
-  -webkit-overflow-scrolling: touch;
-  scrollbar-width: none;
-  touch-action: pan-y pinch-zoom;
-  overscroll-behavior-x: contain;
-}
-.ig-pair-track::-webkit-scrollbar { display: none; }
-.ig-pair-slide { flex: 0 0 100%; min-width: 0; scroll-snap-align: center; scroll-snap-stop: always; }
-.ig-pair-slide .ig-post-card { height: 100%; }
-/* Karusel ichida ko'tarilish effekti kerak emas — surishda qalqib ketmasin */
-.ig-pair-slide .ig-post-card:hover { transform: none; }
-.vr-md-title .ig-pair-diff {
-  color: var(--accent);
-  text-decoration: underline;
-  text-decoration-color: color-mix(in srgb, var(--accent) 45%, transparent);
-  text-decoration-thickness: 3px;
-  text-underline-offset: 3px;
-}
-/* Juftlash (rangli rejim): bitta oiladagi kartalar bir xil rangda ajralib turadi */
-.ig-post-card.ig-pair-tinted {
-  border-color: color-mix(in srgb, var(--pair-accent) 45%, var(--border));
-  box-shadow: 0 6px 24px color-mix(in srgb, var(--pair-accent) 18%, transparent);
-}
-.ig-post-card.ig-pair-tinted .vr-md-title .ig-pair-diff {
-  color: var(--pair-accent);
-  text-decoration-color: color-mix(in srgb, var(--pair-accent) 45%, transparent);
-}
-.ig-pair-dots { display: flex; justify-content: center; gap: 6px; padding: 10px 0 0; }
-.ig-pair-dot {
-  width: 6px; height: 6px; border-radius: 50%;
-  background: color-mix(in srgb, var(--text) 18%, transparent);
-  transition: background .2s ease, width .2s ease;
-}
-.ig-pair-dot.active { width: 16px; border-radius: 3px; background: var(--accent); }
-
-.ig-infinite-spinner {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  color: var(--hint);
-  font-size: 13px;
-  font-weight: 600;
-}
-.ig-infinite-spinner .spinner {
-  width: 18px;
-  height: 18px;
-  border-width: 2px;
-}
-
-.ig-quiz-word-badge {
-  display: inline-block;
-  padding: 6px 14px;
-  border-radius: 12px;
-  background: var(--accent);
-  color: #fff;
-  font-size: 16px;
-  font-weight: 900;
-  margin-bottom: 8px;
-}
-.opt-bullet {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  border: 2px solid var(--accent);
-  flex-shrink: 0;
-}
-.ig-quiz-opt {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-/* Story Multi-Step Rich Cards */
-.ig-story-center-card.code-card {
-  text-align: left;
-  padding: 20px;
-  max-height: 480px;
-  overflow-y: auto;
-}
-.ig-story-code-head {
-  font-size: 13.5px;
-  font-weight: 800;
-  color: #fff;
-  margin-bottom: 10px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-.ig-story-code-body {
-  background: rgba(0, 0, 0, 0.6);
-  border-radius: 14px;
-  padding: 14px;
-  margin: 0 0 12px;
-  font-family: var(--mono);
-  font-size: 12.5px;
-  line-height: 1.5;
-  color: #a5f3fc;
-  overflow-x: auto;
-  border: 1px solid rgba(255,255,255,0.15);
-}
-.ig-story-code-tip {
-  font-size: 12px;
-  color: rgba(255,255,255,0.85);
-  background: rgba(255,255,255,0.12);
-  padding: 8px 12px;
-  border-radius: 10px;
-}
-
-.ig-story-center-card.word-card {
-  text-align: left;
-  padding: 24px 20px;
-}
-.ig-story-word-hero {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  margin-bottom: 6px;
-}
-.ig-story-word-hero h3 {
-  font-size: 26px;
-  font-weight: 900;
-  margin: 0;
-  color: #fff;
-}
-.ig-story-audio-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 12px;
-  border-radius: 20px;
-  background: rgba(255,255,255,0.25);
-  border: 1px solid rgba(255,255,255,0.4);
-  color: #fff;
-  font-size: 12px;
-  font-weight: 800;
-  cursor: pointer;
-}
-.ig-story-word-tr {
-  font-size: 17px;
-  font-weight: 800;
-  color: #fef08a;
-  margin-bottom: 12px;
-}
-.ig-story-word-forms, .ig-story-word-conj {
-  font-size: 12.5px;
-  color: rgba(255,255,255,0.88);
-  line-height: 1.45;
-  margin-bottom: 8px;
-  background: rgba(0,0,0,0.25);
-  padding: 8px 12px;
-  border-radius: 10px;
-}
-.ig-story-word-ex {
-  font-size: 13.5px;
-  color: #fff;
-  line-height: 1.4;
-  margin-top: 10px;
-  border-left: 3px solid #fef08a;
-  padding-left: 10px;
-}
-.ig-story-word-ex small {
-  color: rgba(255,255,255,0.75);
-}
-
-.ig-story-center-card.quiz-card {
-  padding: 24px 20px;
-}
-.ig-story-quiz-badge {
-  display: inline-block;
-  padding: 4px 12px;
-  border-radius: 12px;
-  background: rgba(255,255,255,0.25);
-  font-size: 12px;
-  font-weight: 800;
-  margin-bottom: 12px;
-}
-.ig-story-quiz-q {
-  font-size: 17px;
-  font-weight: 800;
-  line-height: 1.4;
-  margin: 0 0 16px;
-  color: #fff;
-}
-.ig-story-quiz-opts {
-  display: flex;
-  flex-direction: column;
-  gap: 9px;
-}
-.ig-story-quiz-btn {
-  width: 100%;
-  padding: 13px 16px;
-  border-radius: 14px;
-  background: rgba(255, 255, 255, 0.18);
-  border: 1.5px solid rgba(255, 255, 255, 0.35);
-  color: #fff;
-  font-size: 14.5px;
-  font-weight: 700;
-  text-align: left;
-  cursor: pointer;
-  transition: all .2s;
-}
-.ig-story-quiz-btn:active {
-  transform: scale(0.98);
-}
-.ig-story-quiz-btn.correct {
-  background: #10b981 !important;
-  border-color: #10b981 !important;
-}
-.ig-story-quiz-btn.wrong {
-  background: #ef4444 !important;
-  border-color: #ef4444 !important;
-}
-
-.ig-story-card-hint {
-  font-size: 11.5px;
-  opacity: 0.75;
-  margin-top: 10px;
-}
-
-/* =========================================================
-   INTERACTIVE QUIZ SHEET
-   ========================================================= */
-.ig-quiz-sheet {
-  padding: 16px 4px;
-}
-.ig-quiz-head h3 {
-  font-size: 17px;
-  font-weight: 800;
-  margin: 0 0 16px;
-  text-align: center;
-  line-height: 1.4;
-}
-.ig-quiz-options {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-.ig-quiz-opt {
-  width: 100%;
-  padding: 14px 16px;
-  border-radius: 14px;
-  border: 1px solid var(--border);
-  background: var(--card);
-  color: var(--text);
-  font-size: 15px;
-  font-weight: 700;
-  text-align: left;
-  cursor: pointer;
-  transition: all .2s;
-}
-.ig-quiz-opt:hover {
-  background: var(--card-hover, var(--border-soft));
-  transform: translateX(4px);
-}
-
-/* =========================================================
-   INSTAGRAM STORY VIEWER (FULL SCREEN MODAL)
-   ========================================================= */
-.ig-story-modal {
-  position: fixed;
-  inset: 0;
-  z-index: 10000;
-  background: rgba(0, 0, 0, 0.92);
-  display: none;
-  align-items: center;
-  justify-content: center;
-  backdrop-filter: blur(10px);
-}
-.ig-story-modal.open {
-  display: flex;
-  animation: igFadeIn .25s ease;
-}
-@keyframes igFadeIn {
-  from { opacity: 0; transform: scale(0.97); }
-  to { opacity: 1; transform: scale(1); }
-}
-
-.ig-story-container {
-  width: 100%;
-  max-width: 440px;
-  height: 100%;
-  max-height: 840px;
-  border-radius: 24px;
-  position: relative;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  padding: 20px 18px 24px;
-  box-shadow: 0 20px 60px rgba(0,0,0,0.5);
-  color: #fff;
-}
-@media (max-width: 500px) {
-  .ig-story-container { border-radius: 0; max-height: 100%; }
-}
-
-.ig-story-top {
-  position: relative;
-  z-index: 5;
-}
-.ig-story-progress-bar {
-  display: flex;
-  gap: 5px;
-  margin-bottom: 14px;
-}
-.ig-story-prog-seg {
-  flex: 1;
-  height: 3px;
-  border-radius: 3px;
-  background: rgba(255, 255, 255, 0.35);
-  overflow: hidden;
-}
-.ig-story-prog-fill {
-  height: 100%;
-  width: 0%;
-  background: #fff;
-}
-.ig-story-prog-fill.full { width: 100%; }
-.ig-story-prog-fill.active { width: 100%; animation: storyProg 6s linear; }
-@keyframes storyProg { from { width: 0%; } to { width: 100%; } }
-
-.ig-story-hdr {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-.ig-story-hdr-left {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.ig-story-mini-av {
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  background: rgba(255,255,255,0.25);
-  border: 1.5px solid #fff;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 11px;
-  font-weight: 900;
-}
-.ig-story-hdr-left b { font-size: 14px; }
-.ig-story-hdr-left span { font-size: 12px; opacity: 0.8; margin-left: 4px; }
-.ig-story-close-btn {
-  background: rgba(0,0,0,0.35);
-  border: none;
-  color: #fff;
-  font-size: 24px;
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.ig-story-middle {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  position: relative;
-  z-index: 5;
-}
-.ig-story-center-card {
-  background: rgba(0, 0, 0, 0.35);
-  backdrop-filter: blur(14px);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  border-radius: 24px;
-  padding: 32px 24px;
-  text-align: center;
-  width: 100%;
-}
-.ig-story-card-badge {
-  display: inline-block;
-  padding: 6px 16px;
-  border-radius: 20px;
-  background: rgba(255,255,255,0.25);
-  font-size: 13px;
-  font-weight: 900;
-  margin-bottom: 14px;
-}
-.ig-story-card-title {
-  font-size: 24px;
-  font-weight: 900;
-  margin: 0 0 10px;
-}
-.ig-story-card-desc {
-  font-size: 15px;
-  line-height: 1.5;
-  opacity: 0.92;
-  margin: 0 0 16px;
-}
-.ig-story-card-tip {
-  font-size: 12px;
-  opacity: 0.7;
-}
-
-.ig-story-tap-left, .ig-story-tap-right {
-  position: absolute;
-  top: 60px;
-  bottom: 80px;
-  width: 40%;
-  z-index: 3;
-  cursor: pointer;
-}
-.ig-story-tap-left { left: 0; }
-.ig-story-tap-right { right: 0; }
-
-.ig-story-footer {
-  position: relative;
-  z-index: 5;
-}
-.ig-story-open-btn {
-  background: #fff !important;
-  color: #000 !important;
-  font-weight: 800;
-  border-radius: 16px;
-  padding: 14px;
-  font-size: 15px;
-}
-
-/* =========================================================
-   PROFIL SAHIFASI (EMBEDDED "YANA" BO'LIMLARI GRIDI)
-   ========================================================= */
-.prof-more-wrap {
-  margin-top: 28px;
-  padding-top: 20px;
-  border-top: 1px solid var(--border-soft);
-}
-.prof-more-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  margin-bottom: 14px;
-}
-.prof-more-head h3 {
-  font-size: 17px;
-  font-weight: 800;
-  color: var(--text);
-  margin: 0;
-}
-.prof-more-head span {
-  font-size: 12px;
-  color: var(--hint);
-}
-
-.prof-grid {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 10px;
-}
-@media (min-width: 600px) {
-  .prof-grid {
-    grid-template-columns: 1fr 1fr;
-  }
-}
-
-.prof-card {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 13px 16px;
-  border-radius: 16px;
-  background: var(--card);
-  border: 1px solid var(--border-soft);
-  text-align: left;
-  cursor: pointer;
-  transition: all .2s;
-  width: 100%;
-}
-.prof-card:hover {
-  background: var(--card-hover, var(--border-soft));
-  transform: translateY(-2px);
-  border-color: var(--border);
-  box-shadow: 0 4px 14px rgba(0,0,0,0.06);
-}
-.prof-card-icon {
-  width: 44px;
-  height: 44px;
-  border-radius: 12px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-.prof-card-info {
-  flex: 1;
-  min-width: 0;
-}
-.prof-card-title {
-  font-size: 14.5px;
-  font-weight: 800;
-  color: var(--text);
-  margin-bottom: 2px;
-}
-.prof-card-desc {
-  font-size: 12px;
-  color: var(--hint);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.prof-card-arrow {
-  color: var(--hint);
-  flex-shrink: 0;
-}
-
 
 /* ---------- Аудирование: eshitib bo'shliqlarni to'ldirish ---------- */
 .au-head{ display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:8px; }
@@ -4509,7 +2958,7 @@ label.field > span{ display:block; font-size:12.5px; color:var(--hint); font-wei
 }
 .au-play-btn:active{ transform:scale(.96); }
 .au-play-btn.fast{
-  background:var(--accent); color:#fff; border-color:var(--accent);
+  background:var(--accent); color:var(--accent-ink); border-color:var(--accent);
   box-shadow:0 4px 14px rgba(0,122,255,.3);
 }
 .au-play-btn.slow{
@@ -4636,7 +3085,7 @@ label.field > span{ display:block; font-size:12.5px; color:var(--hint); font-wei
 }
 .lh-hero-main{ flex:1; min-width:0; }
 .lh-hero-title{ font-size:14.5px; font-weight:750; color:var(--text); margin-bottom:2px; display:flex; align-items:center; gap:6px; }
-.lh-hero-badge{ font-size:10px; font-weight:800; padding:1px 6px; border-radius:6px; background:var(--accent); color:#fff; }
+.lh-hero-badge{ font-size:10px; font-weight:800; padding:1px 6px; border-radius:6px; background:var(--accent); color:var(--accent-ink); }
 .lh-hero-sub{ font-size:12px; color:var(--hint); line-height:1.3; }
 .lh-hero-arr{ color:var(--accent); flex-shrink:0; }
 
@@ -4651,7 +3100,7 @@ label.field > span{ display:block; font-size:12.5px; color:var(--hint); font-wei
   cursor:pointer; transition:all .15s ease; white-space:nowrap;
 }
 .lh-pill.active{
-  background:var(--accent); color:#fff; border-color:var(--accent);
+  background:var(--accent); color:var(--accent-ink); border-color:var(--accent);
   box-shadow:0 2px 8px rgba(0,122,255,.3);
 }
 .lh-pill:active{ transform:scale(.95); }
@@ -5150,180 +3599,6 @@ label.field > span{ display:block; font-size:12.5px; color:var(--hint); font-wei
   display: none !important;
 }
 
-/* ==========================================================================
-   Bosh sahifa (Wstore) Filtr menyusi — O'ng tomon tortma paneli
-   ========================================================================== */
-.sheet.ws-filter-side-panel {
-  position: fixed !important;
-  top: 0 !important;
-  bottom: 0 !important;
-  right: 0 !important;
-  left: auto !important;
-  width: 440px !important;
-  max-width: 92vw !important;
-  height: 100vh !important;
-  height: 100dvh !important;
-  max-height: 100vh !important;
-  max-height: 100dvh !important;
-  border-radius: 20px 0 0 20px !important;
-  background: var(--bg-elev, #18191c) !important;
-  border-left: 1px solid var(--border) !important;
-  box-shadow: -16px 0 40px rgba(0, 0, 0, 0.5) !important;
-  padding: 0 !important;
-  margin: 0 !important;
-  overflow: hidden !important;
-  display: flex !important;
-  flex-direction: column !important;
-  transform: translateX(102%) !important;
-  transition: transform 0.32s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.2s ease !important;
-  opacity: 1 !important;
-  z-index: 1001 !important;
-}
-
-@media (min-width: 640px) {
-  .sheet.ws-filter-side-panel {
-    top: 0 !important;
-    bottom: 0 !important;
-    right: 0 !important;
-    left: auto !important;
-    width: 440px !important;
-    max-width: 90vw !important;
-    height: 100vh !important;
-    height: 100dvh !important;
-    max-height: 100vh !important;
-    max-height: 100dvh !important;
-    border-radius: 20px 0 0 20px !important;
-    transform: translateX(102%) !important;
-    opacity: 1 !important;
-  }
-  .sheet.ws-filter-side-panel.show {
-    transform: translateX(0) !important;
-    opacity: 1 !important;
-  }
-}
-
-.sheet.ws-filter-side-panel.show {
-  transform: translateX(0) !important;
-  opacity: 1 !important;
-}
-
-.sheet.ws-filter-side-panel > .sheet-grip,
-.sheet.ws-filter-side-panel > h3 {
-  display: none !important;
-}
-
-.sheet.ws-filter-side-panel .ws-filter-modal-wrap {
-  display: flex !important;
-  flex-direction: column !important;
-  height: 100% !important;
-  max-height: 100% !important;
-  overflow: hidden !important;
-  padding: 0 !important;
-  margin: 0 !important;
-}
-
-.ws-p-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 16px 20px 14px;
-  background: var(--card, rgba(255, 255, 255, 0.02));
-  border-bottom: 1px solid var(--border);
-  flex-shrink: 0;
-}
-
-.ws-p-title-wrap {
-  min-width: 0;
-  flex: 1;
-  padding-right: 12px;
-}
-
-.ws-p-title {
-  font-size: 17px;
-  font-weight: 700;
-  color: var(--text);
-  letter-spacing: -0.25px;
-  line-height: 1.25;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.ws-p-badge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 1px 7px;
-  font-size: 11px;
-  font-weight: 700;
-  border-radius: 9999px;
-  background: var(--accent);
-  color: #fff;
-  line-height: 1.3;
-}
-
-.ws-p-sub {
-  font-size: 12px;
-  color: var(--hint, var(--muted));
-  margin-top: 3px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.ws-p-close {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  border: 1px solid var(--border);
-  background: var(--bg-elev);
-  color: var(--muted);
-  cursor: pointer;
-  flex-shrink: 0;
-  transition: all 0.18s ease;
-  padding: 0;
-}
-
-.ws-p-close:hover {
-  color: var(--text);
-  background: var(--border);
-  transform: scale(1.05);
-}
-
-.ws-p-close:active {
-  transform: scale(0.95);
-}
-
-.ws-filter-scroll-body {
-  flex: 1;
-  overflow-y: auto;
-  padding: 16px 18px;
-  -webkit-overflow-scrolling: touch;
-}
-
-.sheet.ws-filter-side-panel .ws-filter-card {
-  border-radius: 16px;
-  border: 1px solid var(--border);
-  background: var(--card);
-  box-shadow: 0 4px 20px rgba(0,0,0,0.06);
-  overflow: hidden;
-  margin-bottom: 0;
-}
-
-.sheet.ws-filter-side-panel .ws-modal-footer {
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 14px 18px calc(14px + var(--safe-b, 0px));
-  background: var(--bg-elev, #18191c);
-  border-top: 1px solid var(--border);
-  box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.15);
-}
-
 /* Sarlavha qismi */
 .vd-p-head {
   display: flex;
@@ -5704,7 +3979,7 @@ label.field > span{ display:block; font-size:12.5px; color:var(--hint); font-wei
 
 .vd-range-chip:hover {
   background: var(--accent);
-  color: #ffffff;
+  color: var(--accent-ink);
   transform: scale(1.03);
 }
 
@@ -5966,6 +4241,7 @@ label.field > span{ display:block; font-size:12.5px; color:var(--hint); font-wei
   border-radius: 10px; padding: 8px 11px; box-shadow: var(--shadow);
   display: flex; flex-direction: column; gap: 2px; max-width: 260px;
 }
+.vb-pop[hidden] { display: none; }
 .vb-pop b { font-size: 13.5px; color: var(--text); }
 .vb-pop span { font-size: 12.5px; color: var(--hint); }
 
@@ -6050,244 +4326,6 @@ label.field > span{ display:block; font-size:12.5px; color:var(--hint); font-wei
 .st-err b { font-size: 12.5px; font-weight: 700; color: var(--text); }
 .st-err span { font-size: 11.5px; color: var(--text-2); word-break: break-word; }
 .st-err i { font-size: 11px; font-style: normal; color: var(--hint); }
-
-/* ==================== ON/OFF tugmasi (qora korpus) ====================
-   Rasmdagi uslub: qora korpus, ichida rangli yo'lak (o'chiq — qizil,
-   yoqiq — yashil) va qora tugmacha. Holat UCH belgi bilan bir vaqtda
-   ko'rsatiladi: rang, yozuv (ON/OFF) va tugmachaning joyi. Faqat rangga
-   tayanilsa, rangni ajratolmaydigan foydalanuvchi holatni bilmasdi. */
-.sw2{
-  position:relative;
-  display:inline-flex;
-  align-items:center;
-  /* 64x32: ichki joy 58px, tugmacha 26px -> yozuvga 32px qoladi.
-     Ilgari 58px edi va "OFF" (~21px) 28px lik joyga sig'may qirqilardi. */
-  width:64px;
-  height:32px;
-  flex-shrink:0;
-  padding:3px;
-  border:none;
-  border-radius:999px;
-  background:#26292e;
-  box-shadow:inset 0 1px 3px rgba(0,0,0,.55);
-  cursor:pointer;
-  -webkit-tap-highlight-color:transparent;
-}
-
-.sw2-track{
-  position:absolute;
-  left:3px; right:3px; top:3px; bottom:3px;
-  border-radius:999px;
-  background:#dc2626;                 /* o'chiq */
-  display:flex;
-  align-items:center;
-  transition:background .18s ease;
-}
-.sw2.on .sw2-track{ background:#16a34a; }   /* yoqiq */
-
-.sw2-txt{
-  position:absolute;
-  top:0; bottom:0;
-  width:32px;
-  display:flex;
-  align-items:center;
-  justify-content:center;
-  font-size:9.5px;
-  font-weight:900;
-  letter-spacing:.06em;
-  color:#ffffff;
-  pointer-events:none;
-  user-select:none;
-}
-/* Yozuv tugmachaning QARSHI tomonida turishi SHART, aks holda uning
-   ostiga tushib qirqilib qoladi:
-     o'chiq — tugmacha CHAPDA (0..26px), demak yozuv O'NGDA (26..58px, right:0);
-     yoqiq  — tugmacha O'NGDA (32..58px), demak yozuv CHAPDA (0..32px, left:0).
-   Ilgari right:auto berilmagani uchun .on holatida yozuv cho'zilib
-   markazlashar va tugmacha ostida qolib ketardi. */
-.sw2      .sw2-txt{ right:0; left:auto; }
-.sw2.on   .sw2-txt{ left:0; right:auto; }
-
-.sw2-knob{
-  position:absolute;
-  top:3px; left:3px;
-  width:26px; height:26px;
-  border-radius:50%;
-  background:linear-gradient(160deg,#4a4f57,#1c1f24);
-  box-shadow:0 2px 5px rgba(0,0,0,.5);
-  transition:transform .18s ease;
-}
-.sw2.on .sw2-knob{ transform:translateX(32px); }
-
-@media (prefers-reduced-motion: reduce){
-  .sw2-track, .sw2-knob{ transition:none; }
-}
-
-/* ==================== Darsliklarni o'qish uslubi ====================
-   `<html class="md-claude">` bo'lganda ishlaydi (mdtheme.js qo'yadi).
-
-   Bu rejim ILOVA MAVZUSIDAN QAT'IY NAZAR o'z rangini ishlatadi: iliq
-   qora fon va sarg'ish-oq matn. Sababi shu rejimning butun maqsadi —
-   uzoq o'qish uchun bir xil, tinch muhit; u yorug'/qorong'i o'tishlarda
-   o'zgarib tursa, maqsad yo'qolardi.
-
-   Markdown chizuvchi TEGILMAGAN. Bu faqat uslub qatlami, shuning uchun
-   `.md-content` ishlatadigan hamma joyda (darslik, qoidalar, arxiv,
-   kutubxona) bir vaqtda ishlaydi. */
-
-.md-claude .md-content{
-  /* --- rejim ranglari --- */
-  --r-bg:      #262624;   /* iliq qora — ko'k emas, shuning uchun charchatmaydi */
-  --r-code-bg: #1f1e1d;
-  --r-text:    #f0eee6;
-  --r-muted:   #a9a49b;
-  --r-line:    #3c3a36;
-
-  /* --- kod ranglari --- */
-  --r-kw:   #c792ea;   /* kalit so'z — binafsha */
-  --r-str:  #e5786d;   /* satr — marjon */
-  --r-num:  #f0a35e;   /* son — kahrabo */
-  --r-com:  #7f7b73;   /* izoh — bo'g'iq */
-  --r-fn:   #82aaff;   /* funksiya/klass — moviy */
-  --r-var:  #f78c6c;   /* o'zgaruvchi — to'q sariq */
-  --r-dec:  #ffcb6b;   /* dekorator — sariq */
-
-  /* Serif ATAYLAB: uzun matnda harflarning tugallovchi chiziqchalari
-     ko'zni qator bo'ylab olib boradi. Kod esa monospace bo'lib qoladi. */
-  font-family: Georgia, "Iowan Old Style", "Palatino Linotype",
-               "Book Antiqua", "Source Serif Pro", "Times New Roman", serif;
-
-  /* Kenglik CHEKLANMAYDI — matn ekranni to'liq egallaydi.
-     Ilgari bu yerda 68ch bor edi (uzun matn uchun qulay o'lchov), lekin
-     keng ekranda matn o'rtada tor ustun bo'lib qolardi va ilovaning
-     qolgan qismidan uzilib turardi. */
-  padding: 26px 22px 34px;
-  border-radius: 14px;
-  background: var(--r-bg);
-  color: var(--r-text);
-  font-size: 16.5px;
-  line-height: 1.72;
-}
-
-.md-claude .md-content p{ margin: 0 0 1.15em; }
-
-/* ---- Sarlavhalar ----
-   Ustidagi oraliq ostidagidan sezilarli katta: shunda sarlavha O'ZIDAN
-   KEYINGI matnga tegishli ekani ko'rinadi (yaqinlik qoidasi). */
-.md-claude .md-content h2,
-.md-claude .md-content h3,
-.md-claude .md-content h4,
-.md-claude .md-content h5,
-.md-claude .md-content h6{
-  color: var(--r-text);
-  line-height: 1.3;
-  letter-spacing: -.005em;
-}
-.md-claude .md-content h2{ font-size: 1.5em;  font-weight: 700; margin: 1.75em 0 .5em; }
-.md-claude .md-content h3{ font-size: 1.2em;  font-weight: 700; margin: 1.6em 0 .4em; }
-.md-claude .md-content h4{ font-size: 1.04em; font-weight: 700; margin: 1.4em 0 .35em; }
-.md-claude .md-content h5,
-.md-claude .md-content h6{ font-size: .95em; font-weight: 700; margin: 1.3em 0 .3em; color: var(--r-muted); }
-.md-claude .md-content > :first-child{ margin-top: 0; }
-
-/* ---- Ro'yxatlar ---- */
-.md-claude .md-content ul,
-.md-claude .md-content ol{ margin: 0 0 1.15em; padding-left: 1.5em; }
-.md-claude .md-content li{ margin-bottom: .5em; }
-.md-claude .md-content li::marker{ color: var(--r-muted); }
-.md-claude .md-content ul ul,
-.md-claude .md-content ol ol,
-.md-claude .md-content ul ol,
-.md-claude .md-content ol ul{ margin: .5em 0 0; }
-
-/* ---- Matn ichidagi kod ----
-   Marjon rang + yengil fon. Fon SHART: serif matn oqimida monospace
-   bo'lak aks holda tasodifiy ajralib turgandek ko'rinardi. */
-.md-claude .md-content code{
-  font-family: var(--mono);
-  font-size: .845em;
-  color: var(--r-str);
-  background: rgba(255,255,255,.055);
-  border: none;
-  padding: .12em .36em;
-  border-radius: 5px;
-}
-
-/* ---- Kod bloki ----
-   Uzun satr o'ralmaydi, kerak bo'lsa yon tomonga suriladi. */
-.md-claude .md-content pre{
-  position: relative;
-  margin: 0 0 1.3em;
-  padding: 2.2em 1.1em 1.1em;
-  border-radius: 11px;
-  background: var(--r-code-bg);
-  border: 1px solid var(--r-line);
-  width: 100%;
-  font-size: .855em;
-  line-height: 1.62;
-  overflow-x: auto;
-}
-.md-claude .md-content pre code{
-  background: none; border: none; padding: 0;
-  font-size: 1em; color: var(--r-text);
-}
-/* Til yorlig'i — panelning o'z yo'lagida, chapda */
-.md-claude .md-content pre[data-lang]::before{
-  content: attr(data-lang);
-  position: absolute;
-  top: .6em; left: 1.15em; right: auto;
-  font-family: var(--mono);
-  font-size: 10.5px;
-  font-weight: 600;
-  letter-spacing: .04em;
-  text-transform: none;
-  color: var(--r-muted);
-}
-
-/* ---- Sintaksis ranglari ---- */
-.md-claude .md-content .hl-kw  { color: var(--r-kw); }
-.md-claude .md-content .hl-str { color: var(--r-str); }
-.md-claude .md-content .hl-num { color: var(--r-num); }
-.md-claude .md-content .hl-com { color: var(--r-com); font-style: italic; }
-.md-claude .md-content .hl-fn,
-.md-claude .md-content .hl-def { color: var(--r-fn); }
-.md-claude .md-content .hl-var,
-.md-claude .md-content .hl-opt { color: var(--r-var); }
-.md-claude .md-content .hl-dec { color: var(--r-dec); }
-
-/* ---- Iqtibos ---- */
-.md-claude .md-content blockquote{
-  margin: 0 0 1.25em;
-  padding: .1em 0 .1em 1.1em;
-  border-left: 3px solid var(--r-line);
-  background: none;
-  border-radius: 0;
-  color: var(--r-muted);
-}
-
-/* ---- Jadval ---- */
-.md-claude .md-content .md-table-wrap{ width: 100%; }
-.md-claude .md-content .md-table{ font-size: .92em; border-color: var(--r-line); }
-.md-claude .md-content .md-table th,
-.md-claude .md-content .md-table td{
-  padding: .55em .75em;
-  border-color: var(--r-line);
-  color: var(--r-text);
-}
-.md-claude .md-content .md-table th{ font-weight: 700; background: rgba(255,255,255,.045); }
-
-/* ---- Qolganlari ---- */
-.md-claude .md-content hr{ margin: 2.1em 0; border-top: 1px solid var(--r-line); }
-.md-claude .md-content a{ color: #9db8ff; text-decoration: underline; text-underline-offset: 2px; }
-.md-claude .md-content strong{ color: #fffdf7; }
-.md-claude .md-content img{ max-width: 100%; margin: 1.2em 0; border-color: var(--r-line); }
-.md-claude .md-content li.md-task.done{ color: var(--r-muted); }
-
-/* Tor ekranda kenglik cheklovi ortiqcha — u yerda ekranning o'zi tor */
-@media (max-width: 720px){
-  .md-claude .md-content{ font-size: 16px; padding: 18px 15px 26px; border-radius: 12px; }
-}
-
 
 /* ---------- Yangi Login Ekran Dizayni (Desktop ijodkorlik + Mobile to'liq ekran) ---------- */
 #auth-screen {
@@ -6766,20 +4804,12 @@ label.field > span{ display:block; font-size:12.5px; color:var(--hint); font-wei
     display: flex;
     align-items: center;
     gap: 12px;
-    background: rgba(0, 0, 0, 0.45);
-    backdrop-filter: blur(14px);
-    -webkit-backdrop-filter: blur(14px);
-    padding: 8px 18px 8px 10px;
-    border-radius: 999px;
-    border: 1px solid rgba(255, 255, 255, 0.14);
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
     width: fit-content;
   }
   .art-brand-img {
     width: 32px;
     height: 32px;
-    border-radius: 9px;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+    --brand-ink: #fff;
   }
   .art-brand-name {
     font-size: 16px;
@@ -7024,7 +5054,7 @@ label.field > span{ display:block; font-size:12.5px; color:var(--hint); font-wei
 .user-sec-card.active .u-sec-check-icon {
   background: var(--accent);
   border-color: var(--accent);
-  color: #ffffff;
+  color: var(--accent-ink);
 }
 
 .user-sec-card:not(.active) .u-sec-check-icon svg {
@@ -7149,3 +5179,74 @@ label.field > span{ display:block; font-size:12.5px; color:var(--hint); font-wei
   font-size:11.5px; font-weight:800; line-height:21px; text-align:center;
 }
 .tw-step-body{ flex:1; min-width:0; font-size:14px; line-height:1.55; }
+
+/* Tools va kredit bilan vaznlangan GPA hisoblagichi. */
+.botnav-more-label{font-size:9px;line-height:1;margin-top:3px}
+.tools-list{max-width:var(--maxw);margin:auto}
+.gpa-page{max-width:var(--maxw);margin:0 auto}
+.gpa-toolbar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
+.gpa-toolbar .btn{width:auto;flex:0 0 auto;padding:6px 10px;font-size:12px;line-height:1.3;min-height:30px;border-radius:8px}
+.gpa-summary{display:flex;gap:clamp(20px,4vw,48px);padding:10px 0;border-bottom:1px solid var(--border-soft)}
+.gpa-summary div{display:flex;flex-direction:column;gap:3px}
+.gpa-summary span{font-size:11px;color:var(--text-2)}
+.gpa-summary strong{font-size:clamp(21px,3vw,28px);font-variant-numeric:tabular-nums}
+.gpa-summary div:first-child strong{color:var(--accent)}
+.gpa-heading{display:flex;align-items:center;gap:14px;margin:14px 0}
+.gpa-heading h1{font-size:clamp(20px,3vw,26px);margin:0;overflow-wrap:anywhere}
+.letter-icon {
+  display: inline-grid; place-items: center; flex: 0 0 auto;
+  width: 52px; height: 52px; border-radius: 50%;
+  background: #fff; color: #171717; font-size: 16px; font-weight: 800;
+}
+.sport-photo {
+  display: block; flex: 0 0 52px; width: 52px; height: 52px;
+  overflow: hidden; border-radius: 50%; background: var(--card-2);
+  box-shadow: inset 0 0 0 1px var(--border-soft);
+}
+.sport-photo img { display: block; width: 100%; height: 100%; object-fit: cover; filter: brightness(1.15) saturate(1.08); }
+.sport-credits { margin: 12px 0 0; font-size: 12px; }
+.sport-credits a { color: var(--hint); }
+.letter-icon-server { font-size: 24px; }
+.gpa-heading .letter-icon { width: 56px; height: 56px; }
+.gpa-program-icon{color:var(--accent);background:var(--accent-soft)}
+.gpa-add-program{width:auto;margin-top:14px}
+.gpa-semesters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:12px}
+.gpa-semester{min-width:0;border:1px solid var(--border-soft);border-radius:var(--radius);overflow:hidden}
+.gpa-semester-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;background:var(--bg-elev)}
+.gpa-semester-head h2{font-size:13px;margin:0}
+.gpa-semester-head span{font-size:11px;color:var(--text-2);font-variant-numeric:tabular-nums}
+.gpa-table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:13px}
+.gpa-table th{text-align:left;background:var(--bg-elev);color:var(--text-2);font-size:11px;font-weight:600}
+.gpa-table th,.gpa-table td{padding:5px 10px;border-top:1px solid var(--border-soft)}
+.gpa-table th+th,.gpa-table td+td{border-left:1px solid var(--border-soft)}
+.gpa-table .gpa-number{width:60px;text-align:center;font-variant-numeric:tabular-nums}
+.gpa-table td:first-child{overflow-wrap:anywhere;line-height:1.45}
+.gpa-table tr:nth-child(even){background:var(--bg-elev)}
+.gpa-course,.gpa-add-course{display:flex;align-items:center;gap:8px;width:100%;min-height:34px;border:0;background:transparent;color:var(--text);font:inherit;text-align:start;overflow-wrap:anywhere}
+.gpa-course{justify-content:space-between;padding:3px 0}
+.gpa-course .app-icon{flex-shrink:0;color:var(--hint)}
+.gpa-add-course{padding:6px 10px;border-top:1px solid var(--border-soft);color:var(--accent);font-size:13px}
+.gpa-course:hover,.gpa-add-course:hover{color:var(--accent)}
+@media(max-width:700px){.gpa-semesters{grid-template-columns:1fr;gap:12px}.gpa-table th,.gpa-table td{padding:4px 8px}.gpa-summary{justify-content:space-between;gap:12px}.gpa-summary span{font-size:11px}}
+
+/* Learn va Sport bosh menyusidagi yorug‘ mavzu qatorlari. */
+.learn-hub > .chat-row {
+  background: var(--learn-row-bg, transparent);
+  margin-block-end: var(--hub-row-gap, 0px);
+  padding-inline: var(--hub-row-inset, 4px);
+}
+.learn-hub > .chat-row:is(:hover, :focus-visible, :active) {
+  background: var(--learn-row-hover, var(--card-2));
+}
+.learn-hub > * + *::before { background: var(--hub-divider, var(--border-soft)); }
+
+.sport-hub > .list-row {
+  background: var(--sport-row-bg, transparent);
+  margin-block-end: var(--hub-row-gap, 0px);
+  padding-inline: var(--hub-row-inset, 1px);
+  border-radius: 10px;
+}
+.sport-hub > .list-row:not(:last-child) { border-bottom-color: var(--hub-divider, var(--border-soft)); }
+.sport-hub > .list-row:is(:hover, :focus-visible, :active) {
+  background: var(--sport-row-hover, transparent);
+}

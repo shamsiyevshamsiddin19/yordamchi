@@ -257,62 +257,75 @@
      jadvali faqat shu yerda. */
   window.TechIcon = { find: findIcon, html: iconHtml, color: hashColor };
 
+  var FEATURED_COURSES = [
+    { name: 'Python', icon: 'python-original.svg', match: /^python(?:\b|3)/i,
+      route: { lang: 'coding', folder: '02. Python Asoslari & Muhit' } },
+    { name: 'Django', icon: 'django-original.svg', match: /^django\b/i,
+      route: { lang: 'lang_1785561197511' } },
+    { name: 'Docker', icon: 'docker-original.svg', match: /^docker\b/i,
+      route: { lang: 'lang_1785562058041' } },
+    { name: 'Git && Github', icon: 'git-original.svg', match: /^git(?:\b|hub\b)/i,
+      route: { lang: 'coding', folder: '03. Versiyalar Nazorati (Git)' } }
+  ];
+
+  function learnCourses() {
+    var courses = [];
+    try {
+      var saved = JSON.parse(localStorage.getItem('custom_langs') || '[]');
+      if (Array.isArray(saved)) {
+        courses = saved.filter(function (item) {
+          return item && typeof item.id === 'string' && typeof item.name === 'string';
+        });
+      }
+    } catch (e) {}
+
+    var selected = new Set();
+    var featured = FEATURED_COURSES.map(function (entry) {
+      var found = courses.find(function (course) { return course.id === entry.route.lang; }) ||
+        courses.find(function (course) { return entry.match.test(course.name.trim()); });
+      if (found) selected.add(found.id);
+      return { name: entry.name, icon: entry.icon, route: found ? { lang: found.id } : entry.route };
+    });
+
+    return {
+      featured: featured,
+      other: courses.filter(function (course) { return !selected.has(course.id); })
+    };
+  }
+
+  window.LearnCourses = {
+    featured: function () { return learnCourses().featured; },
+    skills: function (lang) { return LANGUAGE_SKILLS[lang]; },
+    otherCards: function () {
+      var other = learnCourses().other;
+      if (!other.length) return '';
+      return '<div class="list-label">Boshqa darsliklar</div><div class="chat-list">' +
+        other.map(customLangCard).join('') + '</div>';
+    }
+  };
+
   /* ---------- Tillar sahifasi ---------- */
   App.view('languages', {
     nav: 'languages',
     render: function (page) {
-      var customLangs = '';
-      try {
-        var arr = JSON.parse(localStorage.getItem('custom_langs') || '[]');
-        customLangs = arr.map(function(l) {
-          return customLangCard(l);
-        }).join('');
-      } catch(e){}
+      var canManage = !(window.Auth && Auth.isReadOnly && Auth.isReadOnly());
+      var programming = canManage
+        ? langCard('grammar', 'assets/icons/tech/vscode-original.svg', 'Dasturlash',
+          'Mavzular va boshqa darsliklar', { lang: 'coding' }) +
+          learnCourses().featured.map(function (course) {
+            return langCard('grammar', DEVICON + course.icon, course.name, 'Darslikni ochish', course.route);
+          }).join('')
+        : '';
 
       page.innerHTML =
-        '<div class="topbar" style="margin:-16px -15px 12px"><h1>Learn</h1>' +
-        /* O'ng yuqorida: darsliklarni o'qish uslubi. Aynan shu yerda,
-           chunki bu bo'lim darsliklarga kiradigan eshik — uslubni
-           ichkariga kirishdan OLDIN tanlash mantiqiy. */
-        mdThemeSwitchHtml() +
-        (window.Auth && Auth.isReadOnly && Auth.isReadOnly() ? '' : '<button class="icon-btn ghost" data-act="langAdd"><span data-icon="plus" data-icon-size="20"></span></button>') + '</div>' +
-        '<div class="chat-list">' +
+        '<div class="topbar" style="margin:-16px 0 12px"><h1>Learn</h1>' +
+        '</div><div class="chat-list learn-hub">' +
+        langCard('russian', 'assets/icons/tech/flag-ru.png', 'Rus tili', 'Grammatika, lug‘at, o‘qish va tinglash') +
         langCard('english', 'assets/icons/tech/flag-gb.png', 'Ingliz tili', 'Listening, Reading, Grammar, Vocabulary') +
-        langCard('russian', 'assets/icons/tech/flag-ru.png', 'Русский язык', 'Грамматика, Словарь, Чтение, Аудирование') +
-        /* Ingliz va rus tili — HAMMAGA. Dasturlash va qo'shimcha tillar
-           esa faqat adminga: boshqa foydalanuvchilar bu ilovaga aynan shu
-           ikki tilni o'rganish uchun taklif qilinadi, qolgani ularni
-           chalkashtiradi. (`custom_langs` baribir har foydalanuvchining
-           o'z xotirasida, ya'ni ularda bo'sh — bu qo'shimcha himoya.) */
-        (window.Auth && Auth.isReadOnly && Auth.isReadOnly() ? '' :
-          langCard('grammar', 'assets/icons/tech/vscode-original.svg', 'Dasturlash', 'Mavzular, testlar va o\'yinlar', { lang: 'coding' }) +
-          customLangs) +
-        '</div>';
+        programming + '</div>';
       App.icons(page);
     }
   });
-
-  /* O'qish uslubi tugmasi. Holat matn (ON/OFF) va tugmachaning joyi
-     bilan ham ko'rsatiladi — faqat rangga tayanilsa, rangni ajratolmaydigan
-     foydalanuvchi qaysi holatda ekanini bilmasdi. */
-  function mdThemeSwitchHtml() {
-    var on = !!(window.MdTheme && MdTheme.isOn());
-    return '<button class="sw2' + (on ? ' on' : '') + '" data-act="mdThemeToggle" ' +
-      'role="switch" aria-checked="' + (on ? 'true' : 'false') + '" ' +
-      'style="margin-left:auto" ' +
-      'aria-label="Darsliklarni o\'qish uslubi" ' +
-      'title="' + (on ? 'Kengaytirilgan o\'qish uslubi yoqilgan'
-                      : 'Yoqilsa darsliklar keng, yirik va oraliqli ko\'rinadi') + '">' +
-      '<span class="sw2-track"><span class="sw2-txt">' + (on ? 'ON' : 'OFF') + '</span></span>' +
-      '<span class="sw2-knob"></span></button>';
-  }
-
-  App.actions.mdThemeToggle = function () {
-    if (!window.MdTheme) return;
-    var on = MdTheme.toggle();
-    App.toast(on ? 'O\'qish uslubi yoqildi' : 'Odatiy uslub');
-    App.reload();
-  };
 
   /* Built-in tillar uchun karta (data-icon yoki URL rasm bilan) */
   /* Learn hub kartalari ham ko'nikma ro'yxati bilan BIR XIL Telegram-chat
@@ -349,25 +362,6 @@
   }
 
   /* ---------- CRUD ---------- */
-  /* CREATE */
-  App.actions.langAdd = function () {
-    if (window.Auth && Auth.isReadOnly && Auth.isReadOnly()) { App.toast("Faqat administrator uchun"); return; }
-    App.prompt({ title: 'Yangi til', label: 'Til nomi (Masalan: Python, C++, HTML)', ok: 'Qo\'shish' }, function (name) {
-      if (!name || !name.trim()) return;
-      name = name.trim();
-      var id = 'lang_' + Date.now();
-      try {
-        var arr = JSON.parse(localStorage.getItem('custom_langs') || '[]');
-        // Dublikatni tekshirish
-        var exists = arr.some(function(x) { return x.name.toLowerCase() === name.toLowerCase(); });
-        if (exists) { App.toast('⚠️ "' + name + '" allaqachon mavjud'); return; }
-        arr.push({ id: id, name: name });
-        localStorage.setItem('custom_langs', JSON.stringify(arr));
-        App.reload();
-      } catch(e) {}
-    });
-  };
-
   /* MANAGE (sheet: Rename + Delete) */
   App.actions.langManage = function (a) {
     if (window.Auth && Auth.isReadOnly && Auth.isReadOnly()) { App.toast("Faqat administrator uchun"); return; }
@@ -463,19 +457,33 @@
   /* Ilgari "Tez orada" bo'lgan bo'limlar endi MATERIALLAR kutubxonasi
      (library.js): ichma-ich papka + .md yuklash. Test/o'yin yo'q \u2014 bu
      bo'limlarga foydalanuvchi materiallarini o'zi taxlab yuklaydi. */
+  var LANGUAGE_SKILLS = {
+    english: [
+    { n: 'Listening', ic: 'headphones', img: 'listening', d: 'Eshitib tushunish materiallari', ready: true, v: 'library', p: { sec: 'en_listening' } },
+    { n: 'Reading', ic: 'book', img: 'reading', d: 'Matn o\'qish — so\'z va gap tarjimasi bilan', ready: true, v: 'library', p: { sec: 'en_reading' } },
+    { n: 'Grammar', ic: 'edit', img: 'grammar', d: 'Qoidalar, testlar va o\'yinlar', ready: true, v: 'grammar', p: { lang: 'english' } },
+    { n: 'Vocabulary', ic: 'list', img: 'vocabulary', d: 'Lug\'at, flashcard va takrorlash', ready: true, v: 'vocab', p: { lang: 'english' } },
+    { n: 'Writing', ic: 'edit', img: 'writing', d: 'Yozish namunalari va mashqlari', ready: true, v: 'library', p: { sec: 'en_writing' } },
+    { n: 'Speaking', ic: 'mic', img: 'speaking', d: 'Gapirish uchun material va iboralar', ready: true, v: 'library', p: { sec: 'en_speaking' } },
+    { n: 'Shadowing', ic: 'refresh', img: 'shadowing', d: 'Diktordan keyin takrorlash', ready: true, v: 'library', p: { sec: 'en_shadowing' } },
+    { n: 'Mashqlar', ic: 'play', img: 'practice', d: 'Raqam, harf, ism eshitib yozish', ready: true, v: 'practice', p: { lang: 'english' } }
+  ],
+    russian: [
+    { n: '\u0413\u0440\u0430\u043c\u043c\u0430\u0442\u0438\u043a\u0430', ic: 'edit', img: 'grammar', d: '\u041f\u0440\u0430\u0432\u0438\u043b\u0430, \u0442\u0435\u0441\u0442\u044b \u0438 \u0438\u0433\u0440\u044b', ready: true, v: 'grammar', p: { lang: 'russian' } },
+    { n: '\u0421\u043b\u043e\u0432\u0430\u0440\u044c', ic: 'list', img: 'vocabulary', d: '\u0421\u043b\u043e\u0432\u0430, \u043a\u0430\u0440\u0442\u043e\u0447\u043a\u0438 \u0438 \u043f\u043e\u0432\u0442\u043e\u0440\u0435\u043d\u0438\u0435', ready: true, v: 'vocab', p: { lang: 'russian' } },
+    { n: '\u0427\u0442\u0435\u043d\u0438\u0435', ic: 'book', img: 'reading', d: '\u0422\u0435\u043a\u0441\u0442 \u0441 \u043f\u0435\u0440\u0435\u0432\u043e\u0434\u043e\u043c \u0441\u043b\u043e\u0432 \u0438 \u043f\u0440\u0435\u0434\u043b\u043e\u0436\u0435\u043d\u0438\u0439', ready: true, v: 'library', p: { sec: 'ru_reading' } },
+    { n: '\u0410\u0443\u0434\u0438\u0440\u043e\u0432\u0430\u043d\u0438\u0435', ic: 'headphones', img: 'listening', d: '\u041c\u0430\u0442\u0435\u0440\u0438\u0430\u043b\u044b \u043d\u0430 \u0441\u043b\u0443\u0445', ready: true, v: 'library', p: { sec: 'ru_listening' } },
+    { n: '\u0413\u043e\u0432\u043e\u0440\u0435\u043d\u0438\u0435', ic: 'mic', img: 'speaking', d: '\u041c\u0430\u0442\u0435\u0440\u0438\u0430\u043b\u044b \u0438 \u0444\u0440\u0430\u0437\u044b \u0434\u043b\u044f \u0440\u0435\u0447\u0438', ready: true, v: 'library', p: { sec: 'ru_speaking' } },
+    { n: '\u041f\u0438\u0441\u044c\u043c\u043e', ic: 'edit', img: 'writing', d: '\u041e\u0431\u0440\u0430\u0437\u0446\u044b \u0438 \u0443\u043f\u0440\u0430\u0436\u043d\u0435\u043d\u0438\u044f \u043f\u043e \u043f\u0438\u0441\u044c\u043c\u0443', ready: true, v: 'library', p: { sec: 'ru_writing' } },
+    { n: '\u0428\u044d\u0434\u043e\u0443\u0438\u043d\u0433', ic: 'refresh', img: 'shadowing', d: '\u041f\u043e\u0432\u0442\u043e\u0440\u0435\u043d\u0438\u0435 \u0432\u0441\u043b\u0435\u0434 \u0437\u0430 \u0434\u0438\u043a\u0442\u043e\u0440\u043e\u043c', ready: true, v: 'library', p: { sec: 'ru_shadowing' } },
+    { n: '\u0423\u043f\u0440\u0430\u0436\u043d\u0435\u043d\u0438\u044f', ic: 'play', img: 'practice', d: '\u0427\u0438\u0441\u043b\u0430, \u0431\u0443\u043a\u0432\u044b \u0438 \u0438\u043c\u0435\u043d\u0430 \u043d\u0430 \u0441\u043b\u0443\u0445', ready: true, v: 'practice', p: { lang: 'russian' } }
+  ]
+  };
+
   App.view('english', {
     nav: 'languages',
     render: function (page) {
-      skillList(page, 'Ingliz tili', 'languages', [
-        { n: 'Listening', ic: 'headphones', img: 'listening', d: 'Eshitib tushunish materiallari', ready: true, v: 'library', p: { sec: 'en_listening' } },
-        { n: 'Reading', ic: 'book', img: 'reading', d: 'Matn o\'qish — so\'z va gap tarjimasi bilan', ready: true, v: 'library', p: { sec: 'en_reading' } },
-        { n: 'Grammar', ic: 'edit', img: 'grammar', d: 'Qoidalar, testlar va o\'yinlar', ready: true, v: 'grammar', p: { lang: 'english' } },
-        { n: 'Vocabulary', ic: 'list', img: 'vocabulary', d: 'Lug\'at, flashcard va takrorlash', ready: true, v: 'vocab', p: { lang: 'english' } },
-        { n: 'Writing', ic: 'edit', img: 'writing', d: 'Yozish namunalari va mashqlari', ready: true, v: 'library', p: { sec: 'en_writing' } },
-        { n: 'Speaking', ic: 'mic', img: 'speaking', d: 'Gapirish uchun material va iboralar', ready: true, v: 'library', p: { sec: 'en_speaking' } },
-        { n: 'Shadowing', ic: 'refresh', img: 'shadowing', d: 'Diktordan keyin takrorlash', ready: true, v: 'library', p: { sec: 'en_shadowing' } },
-        { n: 'Mashqlar', ic: 'play', img: 'practice', d: 'Raqam, harf, ism eshitib yozish', ready: true, v: 'practice', p: { lang: 'english' } }
-      ]);
+      skillList(page, 'Ingliz tili', 'languages', LANGUAGE_SKILLS.english);
     }
   });
 
@@ -484,16 +492,7 @@
     render: function (page) {
       /* Rus tili bo'limida NOMLAR VA IZOHLAR ham ruscha (foydalanuvchi so'rovi) \u2014
          til muhitiga to'liq kirish uchun. Ingliz bo'limi o'zbekcha izohda qoladi. */
-      skillList(page, '\u0420\u0443\u0441\u0441\u043a\u0438\u0439 \u044f\u0437\u044b\u043a', 'languages', [
-        { n: '\u0413\u0440\u0430\u043c\u043c\u0430\u0442\u0438\u043a\u0430', ic: 'edit', img: 'grammar', d: '\u041f\u0440\u0430\u0432\u0438\u043b\u0430, \u0442\u0435\u0441\u0442\u044b \u0438 \u0438\u0433\u0440\u044b', ready: true, v: 'grammar', p: { lang: 'russian' } },
-        { n: '\u0421\u043b\u043e\u0432\u0430\u0440\u044c', ic: 'list', img: 'vocabulary', d: '\u0421\u043b\u043e\u0432\u0430, \u043a\u0430\u0440\u0442\u043e\u0447\u043a\u0438 \u0438 \u043f\u043e\u0432\u0442\u043e\u0440\u0435\u043d\u0438\u0435', ready: true, v: 'vocab', p: { lang: 'russian' } },
-        { n: '\u0427\u0442\u0435\u043d\u0438\u0435', ic: 'book', img: 'reading', d: '\u0422\u0435\u043a\u0441\u0442 \u0441 \u043f\u0435\u0440\u0435\u0432\u043e\u0434\u043e\u043c \u0441\u043b\u043e\u0432 \u0438 \u043f\u0440\u0435\u0434\u043b\u043e\u0436\u0435\u043d\u0438\u0439', ready: true, v: 'library', p: { sec: 'ru_reading' } },
-        { n: '\u0410\u0443\u0434\u0438\u0440\u043e\u0432\u0430\u043d\u0438\u0435', ic: 'headphones', img: 'listening', d: '\u041c\u0430\u0442\u0435\u0440\u0438\u0430\u043b\u044b \u043d\u0430 \u0441\u043b\u0443\u0445', ready: true, v: 'library', p: { sec: 'ru_listening' } },
-        { n: '\u0413\u043e\u0432\u043e\u0440\u0435\u043d\u0438\u0435', ic: 'mic', img: 'speaking', d: '\u041c\u0430\u0442\u0435\u0440\u0438\u0430\u043b\u044b \u0438 \u0444\u0440\u0430\u0437\u044b \u0434\u043b\u044f \u0440\u0435\u0447\u0438', ready: true, v: 'library', p: { sec: 'ru_speaking' } },
-        { n: '\u041f\u0438\u0441\u044c\u043c\u043e', ic: 'edit', img: 'writing', d: '\u041e\u0431\u0440\u0430\u0437\u0446\u044b \u0438 \u0443\u043f\u0440\u0430\u0436\u043d\u0435\u043d\u0438\u044f \u043f\u043e \u043f\u0438\u0441\u044c\u043c\u0443', ready: true, v: 'library', p: { sec: 'ru_writing' } },
-        { n: '\u0428\u044d\u0434\u043e\u0443\u0438\u043d\u0433', ic: 'refresh', img: 'shadowing', d: '\u041f\u043e\u0432\u0442\u043e\u0440\u0435\u043d\u0438\u0435 \u0432\u0441\u043b\u0435\u0434 \u0437\u0430 \u0434\u0438\u043a\u0442\u043e\u0440\u043e\u043c', ready: true, v: 'library', p: { sec: 'ru_shadowing' } },
-        { n: '\u0423\u043f\u0440\u0430\u0436\u043d\u0435\u043d\u0438\u044f', ic: 'play', img: 'practice', d: '\u0427\u0438\u0441\u043b\u0430, \u0431\u0443\u043a\u0432\u044b \u0438 \u0438\u043c\u0435\u043d\u0430 \u043d\u0430 \u0441\u043b\u0443\u0445', ready: true, v: 'practice', p: { lang: 'russian' } }
-      ]);
+      skillList(page, '\u0420\u0443\u0441\u0441\u043a\u0438\u0439 \u044f\u0437\u044b\u043a', 'languages', LANGUAGE_SKILLS.russian);
     }
   });
 })();

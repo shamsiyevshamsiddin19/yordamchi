@@ -4,15 +4,18 @@ from __future__ import annotations
 
 import json
 import logging
+from contextlib import asynccontextmanager
 from logging.handlers import RotatingFileHandler
 
 from fastapi import FastAPI, Request
+from sqlalchemy.exc import SQLAlchemyError
+from starlette.concurrency import run_in_threadpool
 from starlette.middleware.sessions import SessionMiddleware
 
 from .config import settings
-from .errors import ApiError, register_exception_handlers
-from .handlers import activity, auth, boost, dictionary, goals, language_topics, lms, misc, quiz, reja, sport, storage, tts, users
-from . import db, idempotency, security
+from .errors import ApiError, json_response, register_exception_handlers
+from .handlers import activity, app_sync, auth, boost, dictionary, finance, goals, kun_reminders, language_topics, misc, quiz, reja, server_status, sport, storage, tts, userbot
+from . import app_tokens, db, idempotency, security
 from .owner import owner_context
 
 # --- Log sozlash (aylanuvchi fayl — cheksiz o'smaydi) ---
@@ -32,7 +35,35 @@ logging.basicConfig(
 )
 logger = logging.getLogger("yordamchi")
 
-app = FastAPI(title="Yordamchi API", docs_url=None, redoc_url=None, openapi_url=None)
+# --- Xavfsizlik audit jurnali (STRIDE R) -----------------------------------
+# Ilgari 403/401/429 hech qayerda yozilmasdi — buzilish bo'lsa iz qolmasdi.
+# Alohida faylga yoziladi, chunki `app.log` ilova xatolari bilan to'ladi va
+# xavfsizlik hodisasi ular orasida ko'rinmay ketadi. `propagate` o'chirilmaydi:
+# hodisa `app.log` va `journalctl` ga ham tushsin.
+_security_logger = logging.getLogger("yordamchi.security")
+_security_logger.addHandler(
+    RotatingFileHandler(
+        settings.LOG_DIR / "security.log",
+        maxBytes=2 * 1024 * 1024,  # 2 MB
+        backupCount=5,             # ~10 MB tarix — buzilishni orqaga qarab o'qish uchun
+        encoding="utf-8",
+    )
+)
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    """Baza tayyor bo'lgachgina API so'rovlarni qabul qiladi."""
+    await run_in_threadpool(db.init_schema)
+    yield
+
+
+app = FastAPI(
+    title="Yordamchi API",
+    docs_url=None,
+    redoc_url=None,
+    openapi_url=None,
+    lifespan=lifespan,
+)
 
 # Sessiya (imzolangan cookie — server tomonda saqlash shart emas).
 app.add_middleware(
@@ -67,26 +98,10 @@ async def security_headers(request: Request, call_next):
     return response
 
 
-@app.on_event("startup")
-def _startup() -> None:
-    try:
-        db.init_schema()
-        users.ensure_table()
-    except Exception:  # noqa: BLE001
-        logger.exception("Schema init xatosi (baza ulanmagan bo'lishi mumkin)")
-
-
 # Kirmasdan turib ham chaqirilishi mumkin bo'lgan yagona action'lar.
-# Qolgan HAMMASI (o'qish ham) tizimga kirishni talab qiladi — ma'lumot shaxsiy:
-# maqsadlar, lug'at, mavzular, sport va `storage_bootstrap` (ism, bio, avatar...).
-# TTS amallari ILGARI shu ro'yxatda edi — ya'ni internetdagi HAR KIM
-# autentifikatsiyasiz chaqira olardi. Server esa har chaqiruvda Google
-# Translate TTS ga chiqadi va natijani `/tmp` ga keshlaydi: begona odam
-# uni bepul TTS proksi sifatida ishlatib, diskni to'ldirishi va server
-# IP'sini Google tomonidan bloklatishi mumkin edi. 2026-09-09 da olib
-# tashlandi — sayt ichida `<audio src>` bir xil origin, sessiya cookie'si
-# o'zi yuboriladi, shuning uchun ilova ishlashiga ta'sir qilmaydi.
-PUBLIC_ACTIONS = {"log_client"}
+# `app_manifest` — ilovalar login oynasidan oldin ham OTA yangilanishni tekshirishi
+# uchun ochiq (faqat ommaviy versiya va SHA-256 hash qaytaradi).
+PUBLIC_ACTIONS = {"log_client", "app_manifest"}
 
 
 async def _read_json_body(request: Request) -> dict:
@@ -110,6 +125,7 @@ def _dispatch_query_action(request: Request, action: str, body: dict, q):
         "storage_bootstrap": lambda: storage.bootstrap(request, body),
         "storage_sync": lambda: storage.sync(request, body),
         "storage_clear": lambda: storage.clear(request, body),
+        "kun_reminders_due": lambda: kun_reminders.due(request, body),
         "sport_get_all": lambda: sport.get_all(request, body),
         "sport_check_updates": lambda: sport.check_updates(request, body, q.get("last_sync", "")),
         "sport_delete_exercise": lambda: sport.delete_exercise(request, body),
@@ -172,6 +188,7 @@ def _dispatch_query_action(request: Request, action: str, body: dict, q):
         "add_topic": lambda: language_topics.add_topic(request, body),
         "rename_topic": lambda: language_topics.rename_topic(request, body),
         "upload_topic_content": lambda: language_topics.upload_topic_content(request, body),
+        "delete_topic_folder": lambda: language_topics.delete_folder(request, body),
         "delete_topic": lambda: language_topics.delete_topic(request, body),
         "delete_lang_topics": lambda: language_topics.delete_lang_topics(request, body),
         "save_app_icon": lambda: misc.save_app_icon(request, body),
@@ -182,36 +199,17 @@ def _dispatch_query_action(request: Request, action: str, body: dict, q):
         "get_activity_log": lambda: activity.get_activity_log(
             request, body, q.get("from", ""), q.get("to", ""), q.get("section", "")
         ),
-        # LMS (lms_connect/lms_sync — tarmoqqa chiqadi, shuning uchun async
-        # tarmoqda alohida ushlanadi, quyidagi api_entry'ga qarang)
-        "lms_status": lambda: lms.get_status(request, body),
-        "lms_schedule": lambda: lms.get_schedule(request, body, q.get("from", ""), q.get("to", "")),
-        "lms_options": lambda: lms.set_options(request, body),
-        "lms_disconnect": lambda: lms.disconnect(request, body),
-
-        # Favqulodda kirish kodi — boshqaruv Sozlamalardan chaqiriladi.
-        # Kirishning O'ZI bu yerda EMAS: u `amal=kod_bilan_kirish` orqali
-        # auth yo'lidan o'tadi, chunki bu yo'l sessiya talab qilmasligi
-        # kerak. Bu uchtasi esa aksincha — faqat ichkaridan.
+        # Egasining 12 belgilik kirish kodi — boshqaruv Sozlamalardan chaqiriladi.
         "kirish_kodi_holati": lambda: auth.handle_auth_action(
             request, {"amal": "kirish_kodi_holati"}),
-        # Kodni EGASI yozadi, shuning uchun `kod` so'rov tanasidan olinadi.
         "kirish_kodi_ornatish": lambda: auth.handle_auth_action(
             request, {"amal": "kirish_kodi_ornatish", "kod": body.get("kod")}),
-        "kirish_kodi_ochirish": lambda: auth.handle_auth_action(
-            request, {"amal": "kirish_kodi_ochirish"}),
 
-        # Foydalanuvchining o'z akkaunt paroli (Profil sahifasidan)
-        "mening_kodim_holati": lambda: auth.handle_auth_action(
-            request, {"amal": "mening_kodim_holati"}),
-        "mening_kodim_ornatish": lambda: auth.handle_auth_action(
-            request, {"amal": "mening_kodim_ornatish", "kod": body.get("kod")}),
-
-        # Foydalanuvchilar va ruxsatlarni boshqarish (faqat admin)
-        "users_list": lambda: users.list_users(request, body),
-        "user_add": lambda: users.add_user(request, body),
-        "user_update": lambda: users.update_user(request, body),
-        "user_delete": lambda: users.delete_user(request, body),
+        # Mobil va kompyuter ilovalarining OTA yangilanish va sinxronizatsiya API'lari
+        "app_manifest": lambda: app_sync.app_manifest(request, body),
+        "sync_meta": lambda: app_sync.sync_meta(request, body),
+        "app_tokens_list": lambda: app_sync.app_tokens_list(request, body),
+        "app_token_revoke": lambda: app_sync.app_token_revoke(request, body),
     }
 
     handler = table.get(action)
@@ -270,8 +268,15 @@ async def api_entry(request: Request):
     # So'rov toshqinidan himoya (kichik serverni yiqilishdan saqlaydi).
     security.check_request_rate(request)
 
+    # Mobil/Desktop Bearer tokeni bo'lsa sessiya kontekstini ochamiz.
+    app_tokens.authenticate_bearer(request)
+
     # Auth gate: yozuv ham, o'qish ham himoyalangan (faqat PUBLIC_ACTIONS ochiq).
-    if action and action not in PUBLIC_ACTIONS:
+    if action == "finance_import_humo" and (request.headers.get("X-Userbot-Auth") or "").strip():
+        pass
+    elif action == "kun_reminders_due" and kun_reminders.is_cron_auth(request):
+        pass
+    elif action and action not in PUBLIC_ACTIONS:
         security.require_write_access(request)
 
     # --- Boostday bot (alohida xizmatga proxy, async) ---
@@ -282,6 +287,34 @@ async def api_entry(request: Request):
         return await boost.proxy(request, await _read_json_body(request), boost_action)
 
     # --- Multipart / maxsus (JSON body o'qilmaydi) ---
+    if action == "server_status":
+        return await run_in_threadpool(server_status.status, request)
+    if action == "finance_list":
+        return finance.list_transactions(request, q)
+    if action == "finance_export_xlsx":
+        return finance.export_xlsx(request, q)
+    if action == "finance_add":
+        body = await _read_json_body(request)
+        return _with_idempotency(request, action, lambda: finance.add_transaction(request, body))
+    if action == "finance_update":
+        body = await _read_json_body(request)
+        return _with_idempotency(request, action, lambda: finance.update_transaction(request, body))
+    if action == "finance_delete":
+        body = await _read_json_body(request)
+        return _with_idempotency(request, action, lambda: finance.delete_transaction(request, body))
+    if action == "finance_import_humo":
+        body = await _read_json_body(request)
+        return finance.import_humo(request, body)
+
+    if action == "userbot_overview":
+        return await userbot.overview(request, q.get("scope", ""))
+    if action == "userbot_avatar":
+        return await userbot.avatar(request, q.get("id", ""))
+    if action.startswith("userbot_"):
+        body = await _read_json_body(request)
+        return await _with_idempotency_async(
+            request, action, lambda: userbot.dispatch_write(request, action, body)
+        )
     if action == "sport_save_exercise":
         return await _with_idempotency_async(
             request, action, lambda: sport.save_exercise(request)
@@ -302,12 +335,6 @@ async def api_entry(request: Request):
 
     body = await _read_json_body(request)
 
-    # --- LMS: tashqi saytga (lms.tuit.uz) chiqadigan async amallar ---
-    if action == "lms_connect":
-        return await lms.connect(request, body)
-    if action == "lms_sync":
-        return await lms.sync(request, body)
-
     if action != "":
         return _with_idempotency(
             request, action, lambda: _dispatch_query_action(request, action, body, q)
@@ -320,8 +347,13 @@ async def api_entry(request: Request):
 
 
 @app.get("/healthz")
-async def healthz():
-    return {"ok": True}
+def healthz():
+    try:
+        db.fetch_value("SELECT 1")
+    except SQLAlchemyError:
+        logger.warning("Tayyorlik tekshiruvida bazaga ulanib bo'lmadi", exc_info=True)
+        return json_response({"ok": False}, 503)
+    return json_response({"ok": True})
 
 
 # --- LOKAL: `/boost/*` ni Boostday bot xizmatiga yo'naltiruvchi teskari proxy ---

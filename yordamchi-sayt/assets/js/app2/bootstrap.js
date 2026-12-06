@@ -6,22 +6,23 @@
     { v: 'home', n: 'Bosh', ic: 'home' },
     { v: 'languages', n: 'Learn', ic: 'globe' },
     { v: 'kun', n: 'Kun hisobi', bn: 'Kun', ic: 'calendar' },
+    { v: 'finance', n: 'Hisob-kitob', bn: 'Hisob', ic: 'wallet' },
     { v: 'sport', n: 'Sport', ic: 'trophy' },
     { v: 'profile', n: 'Profil', ic: 'user' },
     { v: 'goals', n: 'Maqsadlar', ic: 'check' },
     { v: 'stats', n: 'Statistika', ic: 'chart' },
     { v: 'tarix', n: 'Tarix', ic: 'clock' },
     { v: 'fanlar', n: 'Testlar', ic: 'book' },
-    { v: 'coding', n: 'Coding', ic: 'code' },
+    { v: 'tools', n: 'Tools', ic: 'sliders' },
+    { v: 'manage', n: 'Manage', ic: 'list' },
     { v: 'boost', n: 'Boostday', ic: 'message' },
     { v: 'arxiv', n: 'Arxiv', ic: 'archive' },
     { v: 'qoidalar', n: 'Qoidalar', ic: 'file' },
     { v: 'settings', n: 'Sozlamalar', ic: 'settings' }
   ];
-  var BOTTOM = ['home', 'kun', 'languages', 'sport', 'settings'];
 
   var NAV_IMG = {
-    home: 1, profile: 1, goals: 1, stats: 1, tarix: 1, fanlar: 1, languages: 1, coding: 1,
+    home: 1, profile: 1, goals: 1, stats: 1, tarix: 1, fanlar: 1, languages: 1,
     sport: 1, boost: 1, kun: 1, arxiv: 1, qoidalar: 1, settings: 1, pomodoro: 1
   };
   var NAV_IMG_V = '?v=20260820v10';       // rasm almashtirilsa shu raqam oshiriladi
@@ -42,24 +43,6 @@
       return Array.isArray(v) ? v.filter(function (x) { return x !== 'home' && x !== 'profile' && x !== 'settings'; }) : [];
     } catch (e) { return []; }
   }
-  /* Sozlamalar bo'limiga kira oladimi. Standart `ruxsatlar`
-     (`["home","languages","fanlar","stats"]`) ichida `settings` YO'Q —
-     ya'ni oddiy foydalanuvchi Sozlamalarni umuman ocholmaydi. Chiqish
-     tugmasi esa FAQAT o'sha sahifada edi, natijada ular tizimdan
-     chiqa olmasdi. Shuning uchun chiqishni menyuga ham qo'shamiz. */
-  function canOpenSettings() {
-    if (!window.Auth || typeof Auth.isAllowed !== 'function') return true;
-    return Auth.isAllowed('settings');
-  }
-
-  function logoutRowHtml() {
-    return '<button class="list-row" data-act="logout" style="color:var(--danger);margin-top:8px">' +
-      '<span class="li-ic" style="background:var(--danger-soft);color:var(--danger)" ' +
-      'data-icon="lock" data-icon-size="20"></span>' +
-      '<div class="li-main"><div class="li-title" style="color:var(--danger)">' +
-      'Tizimdan chiqish</div></div></button>';
-  }
-
   function isAdminUser() {
     return !window.Auth || typeof Auth.isAdmin !== 'function' || Auth.isAdmin();
   }
@@ -79,15 +62,35 @@
 
   function visibleNav() {
     var h = hiddenSet();
-    return orderForUser(NAV.filter(function (i) {
+    var items = NAV.filter(function (i) {
       if (h.indexOf(i.v) >= 0) return false;
       if (window.Auth && typeof Auth.isAllowed === 'function') {
         return Auth.isAllowed(i.v);
       }
       return true;
-    }));
+    });
+    if (items.some(function (i) { return i.v === 'arxiv'; })) {
+      items = items.filter(function (i) { return i.v !== 'qoidalar'; });
+    }
+    return orderForUser(items);
   }
-  window.NavConfig = { all: NAV, hidden: hiddenSet };
+  var DAY_SECTIONS = [
+    { v: 'goals', n: 'Maqsadlar', ic: 'target' },
+    { v: 'boost', n: 'Boostday', ic: 'activity' },
+    { v: 'tarix', n: 'Tarix', ic: 'clock' },
+    { v: 'habits', n: 'Odatlar', ic: 'check' },
+    { v: 'stats', n: 'Statistika', ic: 'chart' }
+  ];
+
+  function daySections() {
+    var allowed = new Set(visibleNav().map(function (item) { return item.v; }));
+    if (!allowed.has('kun')) return [];
+    return DAY_SECTIONS.filter(function (item) {
+      return item.v === 'habits' || allowed.has(item.v);
+    });
+  }
+
+  window.NavConfig = { all: NAV, hidden: hiddenSet, visible: visibleNav, daySections: daySections };
   // Sozlamalardan bo'lim yashirilganda menyuni darhol qayta quradi
   window.NavRebuild = function () { buildSidebar(); buildBottom(); };
 
@@ -101,21 +104,44 @@
     stats: '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M4 19h16a1 1 0 0 0 0-2H4a1 1 0 0 0 0 2zm1-5h3a1 1 0 0 0 1-1V9a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v4a1 1 0 0 0 1 1zm6 0h3a1 1 0 0 0 1-1V5a1 1 0 0 0-1-1h-3a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1zm6 0h3a1 1 0 0 0 1-1v-6a1 1 0 0 0-1-1h-3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1z"/></svg>',
     tarix: '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm0 18a8 8 0 1 1 8-8 8 8 0 0 1-8 8zm.8-13H11v6.2l4.8 2.8.8-1.3-4.1-2.4V7z"/></svg>',
     fanlar: '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M19 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2zm-3 2v6l-2.5-1.5L11 11V5h5zm-9 4h2v2H7V9zm0 4h7v2H7v-2zm10 4H7v-2h10v2z"/></svg>',
-    coding: '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M8.7 15.3L4.4 11l4.3-4.3a1 1 0 0 0-1.4-1.4l-5 5a1 1 0 0 0 0 1.4l5 5a1 1 0 0 0 1.4-1.4zm6.6-8.6l4.3 4.3-4.3 4.3a1 1 0 0 0 1.4 1.4l5-5a1 1 0 0 0 0-1.4l-5-5a1 1 0 0 0-1.4 1.4zm-4.7 12a1 1 0 0 0 1.2-.7l3-12a1 1 0 0 0-1.9-.5l-3 12a1 1 0 0 0 .7 1.2z"/></svg>',
     boost: '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M13 2L4 13.5h6L9 22l11-12.5h-7L13 2z"/></svg>',
     arxiv: '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M20 4H4a2 2 0 0 0-2 2v2a2 2 0 0 0 2 2v9a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-9a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zM4 6h16v2H4V6zm14 13H6v-9h12v9zm-3-6H9a1 1 0 0 0 0 2h6a1 1 0 0 0 0-2z"/></svg>',
     qoidalar: '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6zm4 18H6V4h7v5h5v11zM8 12h8v2H8v-2zm0 4h8v2H8v-2z"/></svg>',
     settings: '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm8.6 3.2l-1.8-.3a6.7 6.7 0 0 0-.6-1.5l1.1-1.5a1 1 0 0 0-.1-1.3l-1.9-1.9a1 1 0 0 0-1.3-.1l-1.5 1.1a6.7 6.7 0 0 0-1.5-.6l-.3-1.8a1 1 0 0 0-1-.8h-2.6a1 1 0 0 0-1 .8l-.3 1.8a6.7 6.7 0 0 0-1.5.6L7.3 4.8a1 1 0 0 0-1.3.1L4.1 6.8a1 1 0 0 0-.1 1.3l1.1 1.5a6.7 6.7 0 0 0-.6 1.5l-1.8.3a1 1 0 0 0-.8 1v2.6a1 1 0 0 0 .8 1l1.8.3a6.7 6.7 0 0 0 .6 1.5l-1.1 1.5a1 1 0 0 0 .1 1.3l1.9 1.9a1 1 0 0 0 1.3.1l1.5-1.1a6.7 6.7 0 0 0 1.5.6l.3 1.8a1 1 0 0 0 1 .8h2.6a1 1 0 0 0 1-.8l.3-1.8a6.7 6.7 0 0 0 1.5-.6l1.5 1.1a1 1 0 0 0 1.3-.1l1.9-1.9a1 1 0 0 0 .1-1.3l-1.1-1.5a6.7 6.7 0 0 0 .6-1.5l1.8-.3a1 1 0 0 0 .8-1v-2.6a1 1 0 0 0-.8-1z"/></svg>'
   };
 
+  var SIDEBAR_ORDER = [
+    'home', 'languages', 'fanlar',
+    'kun', 'finance', 'goals', 'boost', 'sport',
+    'stats', 'tarix', 'arxiv',
+    'tools', 'manage', 'qoidalar', 'profile', 'settings'
+  ];
+
+  var SIDEBAR_LINE_ICONS = {
+    languages: 'book',
+    fanlar: 'fileText',
+    goals: 'target',
+    boost: 'activity'
+  };
+
   function buildSidebar() {
     var el = document.getElementById('side-nav');
     if (!el) return;
-    el.innerHTML = visibleNav().map(function (i) {
-      var ic = SIDE_ICONS[i.v] || ('<span data-icon="' + (i.ic || 'circle') + '" data-icon-size="20"></span>');
-      return '<button class="side-link" data-nav="' + i.v + '" data-act="go" data-arg=\'' + App.arg({ v: i.v }) + '\'>' +
-        '<span class="side-rail-slot">' + ic + '</span>' +
-        '<span class="side-link-txt">' + i.n + '</span></button>';
+    var dayViews = new Set(daySections().map(function (item) { return item.v; }));
+    var items = visibleNav().filter(function (item) { return !dayViews.has(item.v); });
+    if (isAdminUser()) {
+      var positions = new Map(SIDEBAR_ORDER.map(function (view, index) { return [view, index]; }));
+      items.sort(function (a, b) {
+        return (positions.get(a.v) ?? SIDEBAR_ORDER.length) -
+          (positions.get(b.v) ?? SIDEBAR_ORDER.length);
+      });
+    }
+    el.innerHTML = items.map(function (i) {
+      var icon = SIDEBAR_LINE_ICONS[i.v] || i.ic;
+      var label = App.esc(i.n);
+      return '<button class="side-link" aria-label="' + label + '" title="' + label + '" data-nav="' + i.v + '" data-act="go" data-arg=\'' + App.arg({ v: i.v }) + '\'>' +
+        '<span class="side-rail-slot" aria-hidden="true"><span data-icon="' + icon + '" data-icon-size="20"></span></span>' +
+        '<span class="side-link-txt">' + label + '</span></button>';
     }).join('');
     
     var oldPomo = document.getElementById('global-pomo-btn');
@@ -142,9 +168,9 @@
     // Foydalanuvchi tanlagan qat'iy tartib:
     // 1: Bosh sahifa, 2: Kun hisobi
     // 3: Learn (Markaziy ko'tarilgan + FAB tugmasi)
-    // 4: Sport, 5: Sozlamalar
+    // 4: Sport, 5: Yana
     var leftItems = ['home', 'kun'];
-    var rightItems = ['sport', 'settings'];
+    var rightItems = ['sport'];
 
     /* Oddiy foydalanuvchida `kun`, `sport`, `settings` ga ruxsat YO'Q —
        ular filtrdan tushib, pastda faqat "Bosh + Learn" qolardi.
@@ -152,7 +178,7 @@
        1 Bosh · 2 Testlar · 3 Learn (markazdagi FAB) · 4 Statistika · 5 Profil */
     if (!isAdminUser()) {
       leftItems = ['home', 'fanlar'];
-      rightItems = ['stats', 'profile'];
+      rightItems = ['stats'];
     }
 
     if (window.Auth && typeof Auth.isAllowed === 'function') {
@@ -178,19 +204,17 @@
       '</a>' +
     '</div>';
 
-    el.innerHTML = leftItems.map(itemHtml).join('') + fabHtml + rightItems.map(itemHtml).join('');
+    el.innerHTML = leftItems.map(itemHtml).join('') + fabHtml + rightItems.map(itemHtml).join('') +
+      '<button type="button" class="botnav-item" data-act="moreMenu" title="Yana" aria-label="Yana" aria-haspopup="dialog"><span class="botnav-ic" data-icon="menu" data-icon-size="20"></span><span class="botnav-more-label">Yana</span></button>';
     App.icons(el);
   }
 
+  var MORE_MENU_EXCLUDED = new Set(['home', 'languages', 'kun', 'sport', 'goals', 'stats', 'tarix', 'boost']);
+
   App.actions.moreMenu = function () {
-    var h = hiddenSet();
-    // Pastki panelga sig'magan + yashirilmagan barcha bo'limlar
-    var items = NAV.map(function (i) { return i.v; })
-      .filter(function (v) {
-        if (BOTTOM.indexOf(v) >= 0 || h.indexOf(v) >= 0) return false;
-        if (window.Auth && typeof Auth.isAllowed === 'function') return Auth.isAllowed(v);
-        return true;
-      });
+    var items = visibleNav().filter(function (item) {
+      return !MORE_MENU_EXCLUDED.has(item.v);
+    }).map(function (item) { return item.v; });
     if (!window.Auth || typeof Auth.isAdmin !== 'function' || Auth.isAdmin()) {
       if (items.indexOf('settings') < 0) items.push('settings');
     }
@@ -201,7 +225,7 @@
       return '<button class="more-menu-item" data-act="goClose" data-arg=\'' + App.arg({ v: v }) + '\'>' +
         '<span class="more-menu-ic">' + ic + '</span>' +
         '<span class="more-menu-txt">' + i.n + '</span></button>';
-    }).join('') + '</div>' + logoutRowHtml();
+    }).join('') + '</div>';
     App.sheet(html, { title: 'Barcha bo\'limlar' });
   };
   App.actions.goClose = function (a) { App.closeSheet(); App.go(a.v); };
@@ -226,271 +250,69 @@
     } catch (e) {}
   }
 
+  function bindSidebarToggle() {
+    var toggle = App.el('side-toggle');
+    var sidebar = toggle.closest('.side');
+    var key = 'sidebar_collapsed';
+    var storage = window.RemoteStorageBridge;
+
+    function setCollapsed(collapsed) {
+      sidebar.classList.toggle('side-collapsed', collapsed);
+      toggle.setAttribute('aria-expanded', String(!collapsed));
+      var label = collapsed ? 'Chap menyuni ochish' : 'Chap menyuni yig‘ish';
+      toggle.setAttribute('aria-label', label);
+      toggle.title = label;
+    }
+
+    try {
+      var value = storage ? storage.localGet(key) : localStorage.getItem(key);
+      setCollapsed(value === '1');
+    } catch (e) {}
+    toggle.onclick = function () {
+      var collapsed = !sidebar.classList.contains('side-collapsed');
+      setCollapsed(collapsed);
+      try {
+        var value = collapsed ? '1' : '0';
+        if (storage) storage.localSet(key, value);
+        else localStorage.setItem(key, value);
+      } catch (e) {}
+    };
+    App.icons(toggle);
+  }
+
   function boot() {
     // Serverdan sinxronlangan belgini hamma joyga qo'llaymiz (yangi qurilmada ham to'g'ri chiqsin)
     App.applyAppIcon();
     syncIconToServer();
     buildSidebar();
+    bindSidebarToggle();
     buildBottom();
-    bindDial();
-    bindSwipe();
     App.boot();
     var sp = document.getElementById('splash');
-    if (sp) { sp.classList.add('gone'); setTimeout(function () { sp.remove(); }, 350); }
+    if (sp) setTimeout(function () {
+      sp.classList.add('gone');
+      setTimeout(function () { sp.remove(); }, 350);
+    }, Math.max(0, 3000 - performance.now()));
   }
 
   // Storage bridge tayyor bo'lgach ishga tushiramiz (localStorage server bilan sinxron)
   function afterAuth() {
     if (window.RemoteStorageBridge && window.RemoteStorageBridge.whenReady) {
-      var done = false, safetyFired = false;
+      var done = false;
       var go = function () { if (done) return; done = true; boot(); };
-      window.RemoteStorageBridge.whenReady().then(function () {
-        go();
-        /* Xavfsizlik chegarasi (pastda, 4000ms) ALLAQACHON ishga tushirgan
-           bo'lsa — bootstrap SEKIN javob berdi, ya'ni ilova localStorage
-           hali TO'LIQ sinxronlanmagan holda chizilgan. Masalan foydalanuvchi
-           qo'shgan maxsus tillar (custom_langs) ko'rinmay qolardi va hech
-           qachon o'zi tuzalmasdi — yangi sahifaga o'tilgunga qadar. Endi
-           bootstrap oxiri kelganda joriy bo'lim QAYTA chiziladi. */
-        if (safetyFired) { try { App.reload(); } catch (e) {} }
-      }).catch(go);
-      setTimeout(function () { safetyFired = true; go(); }, 4000);
+      window.RemoteStorageBridge.whenReady().then(go, go);
+      setTimeout(go, 4000);
     } else {
       boot();
     }
   }
 
-  /* Ko'prik endi mahalliy SURATdan darhol tayyor bo'ladi (remote-storage.js),
-     ya'ni yuqoridagi `whenReady()` tarmoqni kutmaydi. Serverdagi holat orqa
-     fonda kelib SURATDAN FARQ qilsa — menyu va joriy bo'lim qayta chiziladi.
-     Odatda farq bo'lmaydi va foydalanuvchi hech narsa sezmaydi; boshqa
-     qurilmada o'zgarish bo'lgan bo'lsa, u bir lahzada o'zi paydo bo'ladi. */
   window.addEventListener('remote-storage:refreshed', function () {
-    try {
-      buildSidebar();
-      buildBottom();
-      App.reload();
-    } catch (e) {}
+    buildSidebar();
+    buildBottom();
+    var current = App.currentView();
+    if (current) App._renderChrome(current);
   });
-
-  /* ============================================================
-     BO'LIMLAR ORASIDA JEST BILAN O'TISH
-     Ikki yo'l, bitta ro'yxat ustida ishlaydi (`visibleNav()` tartibi):
-       1) Pastki paneldagi tugmani BOSIB TURIB barmoqni o'ngga/chapga surish
-          — iPhone kamerasidagi rejim g'ildiragi kabi (g'ildirak ko'rinadi,
-          qo'yib yuborilganda tanlangan bo'limga o'tadi);
-       2) Sahifani o'ngga/chapga SURISH — Telegram jildlari kabi.
-     ============================================================ */
-
-  function navList() { return visibleNav().map(function (i) { return i.v; }); }
-
-  /* Joriy bo'lim ro'yxatdagi qaysi o'rinda. Ko'rinish o'z `nav` nomiga ega
-     bo'lishi mumkin (masalan `reading_doc` -> `languages`), shuning uchun
-     avval faol tugmadan o'qiymiz. */
-  function currentIndex(list) {
-    var active = document.querySelector('.botnav a.active, .side-link.active');
-    var v = active ? active.getAttribute('data-nav') : null;
-    if (!v || v === '__more__') v = App.currentView && App.currentView();
-    var i = list.indexOf(v);
-    return i < 0 ? 0 : i;
-  }
-
-  function goIndex(list, i) {
-    i = Math.max(0, Math.min(list.length - 1, i));
-    if (list[i]) App.go(list[i]);
-  }
-
-  /* ---------- Surib almashtirish: QAT'IY BESH BO'LIMLI YO'L ----------
-     Faqat shu yo'lda ishlaydi va chetidan CHIQMAYDI:
-
-         Kun hisobi <- Arxiv <- [BOSH SAHIFA] -> Maqsad -> Statistika
-
-     Ikki qoida:
-       1) Ro'yxatdan TASHQARIDAGI bo'limda (Sport, Boostday, Learn...)
-          surish umuman ishlaydi — o'sha bo'limlarning o'z gorizontal
-          elementlari bor va tasodifiy o'tib ketish bezovta qilardi.
-       2) Aylanma EMAS: `Statistika` dan o'ngga yoki `Kun hisobi` dan
-          chapga surilsa hech qayerga o'tmaydi.
-
-     Ro'yxat `navList()` dan MUSTAQIL: bu ataylab qisqa, tez-tez ochiladigan
-     bo'limlar yo'li. Learn va uning ichki sahifalarida surish xalaqit
-     bermasligi uchun 'languages' va barcha o'rganish bo'limlarida surish o'chirilgan. */
-  var SWIPE_PATH = ['home', 'kun', 'sport', 'settings'];
-
-  var LEARN_VIEWS = [
-    'languages', 'english', 'russian', 'grammar', 'grammar_topic',
-    'vocab', 'vocab_browse', 'vocab_practice', 'library', 'library_doc',
-    'reading_doc', 'listening_doc', 'coding', 'qoidalar', 'test_results'
-  ];
-
-  function isLearnView(v) {
-    if (!v) return false;
-    return LEARN_VIEWS.indexOf(v) >= 0 || v.indexOf('lang_') === 0 || v.indexOf('ru_') === 0 || v.indexOf('en_') === 0;
-  }
-
-  /* Joriy bo'lim shu yo'lning qaysi o'rnida (-1 = yo'lda yo'q). */
-  function swipeIndex() {
-    var cur = App.currentView && App.currentView();
-    if (isLearnView(cur)) return -1;
-    var active = document.querySelector('.botnav a.active, .side-link.active');
-    var v = active ? active.getAttribute('data-nav') : null;
-    if (!v || v === '__more__') v = cur;
-    if (isLearnView(v)) return -1;
-    return SWIPE_PATH.indexOf(v);
-  }
-
-  /* ---------- 1) Pastki paneldagi g'ildirak ---------- */
-  var DIAL = null;   // { list, start, idx, startIdx, el, moved }
-  var STEP = 44;     // necha px surilganda bitta bo'lim almashadi
-
-  function dialOverlay() {
-    var el = document.getElementById('nav-dial');
-    if (!el) {
-      el = document.createElement('div');
-      el.id = 'nav-dial';
-      el.className = 'nav-dial';
-      document.body.appendChild(el);
-    }
-    return el;
-  }
-
-  function paintDial() {
-    if (!DIAL) return;
-    var el = DIAL.el, list = DIAL.list;
-    el.innerHTML = '<div class="nd-strip">' + list.map(function (v, i) {
-      var item = NAV.find(function (x) { return x.v === v; }) || { n: v, ic: 'home' };
-      return '<div class="nd-item' + (i === DIAL.idx ? ' on' : '') + '">' +
-        '<span class="nd-ic">' + navIcon(item.v || v, item.ic, 24) + '</span>' +
-        '<span class="nd-n">' + App.esc(item.n) + '</span></div>';
-    }).join('') + '</div>';
-    App.icons(el);
-    // Tanlangan element markazga keladi
-    var strip = el.querySelector('.nd-strip');
-    var cur = el.querySelectorAll('.nd-item')[DIAL.idx];
-    if (strip && cur) {
-      strip.style.transform = 'translateX(' + (el.offsetWidth / 2 - cur.offsetLeft - cur.offsetWidth / 2) + 'px)';
-    }
-  }
-
-  function dialEnd(commit) {
-    if (!DIAL) return;
-    var d = DIAL; DIAL = null;
-    d.el.classList.remove('show');
-    setTimeout(function () { if (!DIAL && d.el.parentNode) d.el.remove(); }, 200);
-    if (commit && d.moved && d.idx !== d.startIdx) goIndex(d.list, d.idx);
-  }
-
-  function bindDial() {
-    var nav = document.getElementById('botnav');
-    if (!nav || nav._dialBound) return;
-    nav._dialBound = true;
-
-    /* Uzoq bosilganda chiqadigan "nusxa olish / tanlash" menyusi barmoq
-       harakatini o'g'irlab, g'ildirakni aylantirishga xalaqit berardi. */
-    nav.addEventListener('contextmenu', function (e) { e.preventDefault(); });
-    nav.addEventListener('touchstart', function (e) {
-      if (e.touches.length !== 1) return;
-      var cur = App.currentView && App.currentView();
-      if (isLearnView(cur)) return;
-      var t = e.touches[0];
-      var list = dialList();
-      var active = document.querySelector('.botnav a.active, .side-link.active');
-      var v = active ? active.getAttribute('data-nav') : null;
-      if (!v || v === '__more__') v = cur;
-      var idx = list.indexOf(v);
-      if (idx < 0) idx = 0;
-      DIAL = {
-        list: list,
-        startX: t.clientX,
-        idx: idx,
-        startIdx: idx,
-        el: dialOverlay(),
-        moved: false,
-        suppressClickUntil: 0,
-      };
-      DIAL.el.classList.add('show');
-      paintDial();
-    }, { passive: true });
-
-    nav.addEventListener('touchmove', function (e) {
-      if (!DIAL || e.touches.length !== 1) return;
-      var dx = e.touches[0].clientX - DIAL.startX;
-      if (Math.abs(dx) > 10) DIAL.moved = true;
-      var steps = Math.round(dx / STEP);
-      var next = Math.max(0, Math.min(DIAL.list.length - 1, DIAL.startIdx + steps));
-      if (next !== DIAL.idx) {
-        DIAL.idx = next;
-        paintDial();
-      }
-    }, { passive: true });
-
-    nav.addEventListener('touchend', function () {
-      if (DIAL && DIAL.moved) DIAL.suppressClickUntil = Date.now() + 350;
-      dialEnd(true);
-    }, { passive: true });
-
-    nav.addEventListener('touchcancel', function () { dialEnd(false); }, { passive: true });
-
-    nav.addEventListener('click', function (e) {
-      if (DIAL && DIAL.suppressClickUntil && Date.now() < DIAL.suppressClickUntil) {
-        e.preventDefault();
-        e.stopPropagation();
-      }
-    }, true);
-  }
-
-  /* ---------- 2) Sahifani surish (Telegram jildlari kabi) ---------- */
-  function bindSwipe() {
-    var page = document.getElementById('page');
-    if (!page || page._swipeBound) return;
-    page._swipeBound = true;
-
-    var sx = 0, sy = 0, on = false;
-
-    /* Gorizontal siljiydigan yoki matn tanlanadigan joylarda ishlamasin —
-       aks holda heatmap lentasi, chiplar va inputlar buzilardi. */
-    function blocked(t) {
-      var cur = App.currentView && App.currentView();
-      if (isLearnView(cur)) return true;
-      if (document.querySelector('.page-languages, .page-grammar, .page-vocab, .page-library, .page-reading, .page-coding')) return true;
-      if (!t || !t.closest) return true;
-      if (t.closest('input,textarea,select,.sheet,.rd-pop,.rd-player,.vocab-screen,.reading-screen,.grammar-view,.page-languages')) return true;
-      var el = t;
-      while (el && el !== page) {
-        if (el.scrollWidth > el.clientWidth + 4) {
-          var ox = getComputedStyle(el).overflowX;
-          if (ox === 'auto' || ox === 'scroll') return true;
-        }
-        el = el.parentElement;
-      }
-      return false;
-    }
-
-    page.addEventListener('touchstart', function (e) {
-      if (e.touches.length !== 1 || blocked(e.target)) { on = false; return; }
-      // Yo'ldan tashqaridagi bo'limda umuman kuzatmaymiz
-      if (swipeIndex() < 0) { on = false; return; }
-      sx = e.touches[0].clientX; sy = e.touches[0].clientY;
-      on = true;
-    }, { passive: true });
-
-    page.addEventListener('touchend', function (e) {
-      if (!on) return;
-      on = false;
-      var t = e.changedTouches[0];
-      var dx = t.clientX - sx, dy = t.clientY - sy;
-      // Aniq gorizontal harakat bo'lsagina: uzunligi yetarli va burchagi tor
-      if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 1.6) return;
-
-      var i = swipeIndex();
-      if (i < 0) return;
-      // Barmoq chapga -> o'ngdagi bo'lim (Maqsad, Statistika)
-      // Barmoq o'ngga -> chapdagi bo'lim (Arxiv, Kun hisobi)
-      var j = dx < 0 ? i + 1 : i - 1;
-      if (j < 0 || j >= SWIPE_PATH.length) return;   // chetdan chiqmaydi
-      App.go(SWIPE_PATH[j]);
-    }, { passive: true });
-  }
 
   // Avval kirish tekshiriladi — kirilmagan bo'lsa ilova umuman ochilmaydi.
   function start() {
@@ -512,79 +334,66 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
   else start();
 
-  // Service worker
-  /* ---------------- Versiya qo'riqchisi ----------------
-     MUAMMO: navigatsiya "avval tarmoq" tartibida ishlaydi, lekin tarmoq
-     UZILSA service worker keshdagi ESKI index.html ni beradi. Eski
-     index.html esa eski `?v=` manzillarini chaqiradi va ular ham keshda
-     bor — natijada internet sekin/uzuq bo'lgan bir lahzada butun ilova
-     ESKI holatda ochilib qolardi va shundayligicha qolib ketardi.
-
-     YECHIM: sahifa ochilgach serverdan `version.json` so'raladi (kesh
-     butunlay chetlab o'tiladi). Serverdagi build sahifadagidan farq qilsa
-     — hamma kesh tozalanadi, service worker ro'yxatdan chiqariladi va
-     sahifa BIR MARTA qayta yuklanadi.
-
-     Tarmoq yo'q bo'lsa hech narsa qilinmaydi: oflaynda eski nusxa bilan
-     ishlash — bu xato emas, ataylab shunday. */
-  function currentBuild() {
-    var m = document.querySelector('meta[name="app-build"]');
-    return m ? (m.getAttribute('content') || '') : '';
-  }
+  var versionCheckPending = false;
+  var offeredBuild = '';
 
   function guardVersion() {
-    var mine = currentBuild();
-    if (!mine || mine === 'dev') return;          // mahalliy ishlash — tekshirilmaydi
+    var meta = document.querySelector('meta[name="app-build"]');
+    var build = meta && meta.content;
+    if (!build || build === 'dev' || window.YordamchiShell ||
+        document.hidden || versionCheckPending) return;
 
-    fetch('version.json?t=' + Date.now(), { cache: 'no-store' })
-      .then(function (r) { return r.ok ? r.json() : null; })
-      .then(function (j) {
-        if (!j || !j.build || j.build === mine) return;
+    versionCheckPending = true;
+    var options = { cache: 'no-store' };
+    if (typeof AbortSignal !== 'undefined' && AbortSignal.timeout) {
+      options.signal = AbortSignal.timeout(8000);
+    }
 
-        /* Qayta yuklash HALQASIGA tushmaslik uchun: shu build uchun bir
-           marta urinamiz. Agar tozalashdan keyin ham eski nusxa kelsa
-           (masalan server orqada), cheksiz yangilanib turmaydi. */
-        var mark = 'app_build_reload_' + j.build;
-        try {
-          if (sessionStorage.getItem(mark)) return;
-          sessionStorage.setItem(mark, '1');
-        } catch (e) {}
-
-        var jobs = [];
-        if (window.caches) {
-          jobs.push(caches.keys().then(function (keys) {
-            return Promise.all(keys.map(function (k) { return caches.delete(k); }));
-          }));
-        }
-        if (navigator.serviceWorker) {
-          jobs.push(navigator.serviceWorker.getRegistrations().then(function (rs) {
-            return Promise.all(rs.map(function (r) { return r.unregister(); }));
-          }));
-        }
-        Promise.all(jobs).catch(function () {}).then(function () {
-          location.reload();
-        });
+    fetch('version.json', options)
+      .then(function (response) { return response.ok ? response.json() : null; })
+      .then(function (result) {
+        var next = result && result.build;
+        if (typeof next !== 'string' || !/^\d{8}-\d{6}$/.test(next) ||
+            next <= build || next <= offeredBuild) return;
+        offeredBuild = next;
+        App.showOtaBanner({ otaVersion: next });
       })
-      .catch(function () {});                     // oflayn — tegmaymiz
+      .catch(function () {})
+      .finally(function () { versionCheckPending = false; });
   }
 
   window.addEventListener('load', guardVersion);
-  /* Ulanish qaytganda ham tekshiramiz: ilova oflayn ochilgan bo'lsa,
-     internet kelishi bilan o'zi eng so'nggisiga o'tadi. */
   window.addEventListener('online', guardVersion);
-  window.addEventListener('hashchange', guardVersion);
-  setInterval(guardVersion, 30000);
+  setInterval(guardVersion, 60000);
 
   if ('serviceWorker' in navigator) {
-    /* SW o'qish javoblarini keshdan DARHOL beradi, yangisini esa orqa fonda
-       oladi. Yangisi eskisidan farq qilsa shu xabar keladi — joriy bo'lim
-       o'zi jimgina yangilanadi (foydalanuvchi hech narsa bosmaydi). */
+    /* Yangilangan ma’lumot keyingi ochishda ishlatiladi. */
     navigator.serviceWorker.addEventListener('message', function (e) {
-      if (e.data && e.data.type === 'data-updated') App._onDataUpdated();
+      if (!e.data || e.data.type !== 'data-updated') return;
+      if (e.data.action === 'get_dict_data' && App.vocabData) {
+        App.vocabData.expire();
+        return;
+      }
+      App._onDataUpdated();
+    });
+
+    /* Yangi Service Worker faollashganda (masalan, yangi deploydan keyin)
+       sahifa bir marta o'zi yangilanadi — foydalanuvchidan Ctrl+Shift+R
+       talab qilinmaydi. Birinchi tashrifda (hadController === false) qayta
+       yuklanmaydi. */
+    var hadController = !!navigator.serviceWorker.controller;
+    var swReloading = false;
+    navigator.serviceWorker.addEventListener('controllerchange', function () {
+      if (!hadController || swReloading) return;
+      swReloading = true;
+      location.reload();
     });
 
     window.addEventListener('load', function () {
-      navigator.serviceWorker.register('service-worker.js').then(function (reg) {
+      navigator.serviceWorker.register('service-worker.js', { updateViaCache: 'none' }).then(function (reg) {
+        document.addEventListener('visibilitychange', function () {
+          if (!document.hidden) reg.update().catch(function () {});
+        });
         /* Kesh yetarlimi? Brauzer joy bo'shatish uchun uni tozalab yuborishi
            mumkin — bunda ilova internetsiz ochilmay qoladi. Kam bo'lsa SW dan
            qayta to'ldirishni so'raymiz (yetarli bo'lsa hech narsa qilmaymiz —

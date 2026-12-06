@@ -10,17 +10,8 @@ from sqlalchemy import text
 from .. import db
 from ..errors import ApiError, success
 from ..owner import global_context, owner_context
+from ..security import require_admin
 from .common import s, to_int
-
-
-def _require_admin(request) -> None:
-    """Faqat admin yozuv amallari uchun."""
-    role = request.session.get("role")
-    email = (request.session.get("doktor_email") or "").strip().lower()
-    from ..config import settings
-    if role == "admin" or (email and email in settings.ALLOWED_EMAILS):
-        return
-    raise ApiError("Faqat administrator o'zgartira oladi.", 403)
 
 
 ALLOWED_DICT_LANGS = {"english", "russian"}
@@ -62,6 +53,32 @@ def _nat_key(text):
 
 def get_dict_data(request: Request, body: dict, lang: str):
     lang = _clean_dict_lang(lang)
+    query = request.query_params
+    mode = query.get("mode")
+    if mode == "catalog":
+        rows = db.fetch_all(
+            "SELECT category, COUNT(*) AS word_count FROM dictionary_words "
+            "WHERE lang = :l GROUP BY category",
+            {"l": lang},
+        )
+        counts = {row["category"]: row["word_count"] for row in rows}
+        order = _get_dict_order(lang)
+        extra = sorted(counts.keys() - set(order), key=_nat_key)
+        return success({"counts": counts, "order": order + extra})
+
+    category = query.get("category") if mode == "category" else None
+    where = " WHERE lang = :l"
+    params = {"l": lang}
+    if category is not None:
+        where += " AND category = :category"
+        params["category"] = category
+    if mode == "search":
+        term = (query.get("q") or "").strip()
+        if not term or len(term) > 200:
+            return success({"items": [], "order": []})
+        where += " AND (strpos(lower(word_ru), lower(:term)) > 0 OR strpos(lower(word_uz), lower(:term)) > 0)"
+        params["term"] = term
+
     items = db.fetch_all(
         "SELECT category, word_ru, word_uz, COALESCE(note, '') AS note, COALESCE(example, '') AS example, "
         # `pair_with` — .md dagi "Chalkashadi:" qatoridan kelgan, ATAYLAB
@@ -84,9 +101,12 @@ def get_dict_data(request: Request, body: dict, lang: str):
         "COALESCE(antonyms, '') AS antonyms, "
         "COALESCE(collocations, '') AS collocations, "
         "COALESCE(mnemonic, '') AS mnemonic "
-        "FROM dictionary_words WHERE lang = :l ORDER BY sort_order, id",
-        {"l": lang},
+        "FROM dictionary_words" + where + " ORDER BY sort_order, id",
+        params,
     )
+    if category is not None:
+        return success({"items": items, "order": [category]})
+
     # SAQLANGAN TARTIB USTUN.
     #
     # Ilgari oxirida `order.sort(key=_nat_key)` turardi va u BUTUN ro'yxatni
@@ -102,27 +122,37 @@ def get_dict_data(request: Request, body: dict, lang: str):
     # Endi: saqlangan tartib o'z holicha qoladi, ro'yxatda YO'Q kategoriyalar
     # (qo'lda yangi qo'shilganlar) tabiiy saralanib oxiriga qo'shiladi.
     order = _get_dict_order(lang)
-    known: list[str] = []
-    for item in items:
-        if item["category"] not in known:
-            known.append(item["category"])
-    extra = sorted((c for c in known if c not in order), key=_nat_key)
+    known = {item["category"] for item in items}
+    extra = sorted(known - set(order), key=_nat_key)
     return success({"items": items, "order": order + extra})
 
 
 def save_dict_cat(request: Request, body: dict):
-    _require_admin(request)
+    require_admin(request)
     lang = _clean_dict_lang(body.get("lang"))
     category = s(body.get("category"))
     words = body.get("words") if isinstance(body.get("words"), list) else []
     if category == "":
         raise ApiError("Kategoriya nomi bo'sh.")
 
+    create = body.get("create_only") is True
+    if create and not any(isinstance(word, dict) and (s(word.get("ru")) or s(word.get("uz"))) for word in words):
+        raise ApiError("Kamida bitta so‘z kerak.", 422)
     saved = 0
     with db.tx() as conn:
-        conn.execute(
-            text("DELETE FROM dictionary_words WHERE lang = :l AND category = :c"), {"l": lang, "c": category}
-        )
+        conn.execute(text("SELECT pg_advisory_xact_lock(hashtext(:key))"), {"key": lang + "/" + category})
+        if create:
+            exists = conn.execute(
+                text("SELECT 1 FROM dictionary_words WHERE lang = :l AND category = :c LIMIT 1"),
+                {"l": lang, "c": category},
+            ).scalar()
+            if exists:
+                raise ApiError("Bu nomdagi kategoriya allaqachon mavjud.", 409)
+        else:
+            conn.execute(
+                text("DELETE FROM dictionary_words WHERE lang = :l AND category = :c"),
+                {"l": lang, "c": category},
+            )
         for index, word in enumerate(words):
             if not isinstance(word, dict):
                 continue
@@ -172,7 +202,7 @@ def save_dict_cat(request: Request, body: dict):
 
 
 def rename_dict_cat(request: Request, body: dict):
-    _require_admin(request)
+    require_admin(request)
     lang = _clean_dict_lang(body.get("lang"))
     old_name = s(body.get("old_name"))
     new_name = s(body.get("new_name"))
@@ -203,7 +233,7 @@ def rename_dict_cat(request: Request, body: dict):
 
 
 def delete_dict_cat(request: Request, body: dict):
-    _require_admin(request)
+    require_admin(request)
     lang = _clean_dict_lang(body.get("lang"))
     category = s(body.get("category"))
     if category == "":
@@ -354,7 +384,7 @@ def get_eng_settings(request: Request, body: dict):
 
 
 def save_eng_settings(request: Request, body: dict):
-    _require_admin(request)
+    require_admin(request)
     ctx = owner_context(request)
     names = s(body.get("names"))
     phones = s(body.get("phones"))
@@ -372,7 +402,7 @@ def get_rus_settings(request: Request, body: dict):
 
 
 def save_rus_settings(request: Request, body: dict):
-    _require_admin(request)
+    require_admin(request)
     ctx = owner_context(request)
     db.storage_set("rus_exam_date", s(body.get("exam_date")), ctx)
     db.storage_set("rus_settings_names", s(body.get("names")), ctx)

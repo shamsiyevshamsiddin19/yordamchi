@@ -7,13 +7,14 @@
     russian: { hub: "Lug'at", side1: 'Rus tili', side2: "O'zbek tili", tts1: 'ru-RU', tts2: 'uz-UZ' }
   };
 
-  var V = { lang: 'english', order: [], data: {}, loaded: false };
+  var V = { lang: 'english', data: Object.create(null) };
 
   /* T&P Books "Русско-узбекский тематический словарь" (2014) tuzilishi.
      257 mavzu, 6 katta bo'lim. Nomi BITTA joyda turadi — u uch joyda
      ishlatiladi (nishon, karta ko'rinishi, yorliq), qo'lda takrorlansa
      biri o'zgarib qolishi aniq edi. */
   var TEMA_ROOT = 'Тематический 9000';
+  var SLOVAR_ROOT = 'Словарь 5000';
   var FC = null; // flashcard session state
 
   function vocabBadgeHtml(name, folderPath) {
@@ -29,17 +30,40 @@
         '<span style="position:absolute;inset:0;background:url(assets/img/vocab/kino-i-serialy.png) center/160% auto no-repeat"></span></span>';
     }
 
-    // Master 1-8000 badge
     if (name === '1-8000') {
-      return '<span class="chat-av" style="background:linear-gradient(135deg,#6366f1,#a855f7,#ec4899);color:#fff;font-size:14.5px;font-weight:900;box-shadow:0 4px 14px rgba(168,85,247,0.45);letter-spacing:-0.5px">8K</span>';
+      return '<span class="chat-av lexicon-8000-mark" aria-hidden="true">8K</span>';
     }
 
-    /* Тематический 9000 — 1-8000 ning yonidagi ikkinchi katta to'plam.
-       Rangi ATAYLAB butunlay boshqa: 8K binafsha-pushti, bu esa
-       ko'kish-yashil. Ikkalasi yonma-yon turadi, farqi bir qarashda
-       bilinishi kerak. Qizil olinmadi — u xato/o'chirish rangi. */
+    /* Тематический 9000 — nishon sifatida kitobning O'Z MUQOVASI.
+       Manba: `04_Kutubxona_va_Manbalar/славарь/Тематический словарь.pdf`
+       1-sahifasi, sarlavha sohasidan kvadrat kesilgan (nishon 52px doira,
+       butun muqova sig'dirilsa harflar o'qilmas darajada kichrayardi).
+       Qora-sariq muqova 1-8000 ning binafsha nishonidan bir qarashda farq qiladi. */
     if (name === TEMA_ROOT) {
-      return '<span class="chat-av" style="background:linear-gradient(135deg,#0d9488,#10b981,#84cc16);color:#fff;font-size:14.5px;font-weight:900;box-shadow:0 4px 14px rgba(16,185,129,0.45);letter-spacing:-0.5px">9K</span>';
+      return '<span class="chat-av" aria-hidden="true" style="position:relative;background:#111">' +
+        '<span style="position:absolute;inset:0;background:url(assets/img/vocab/tematicheskiy-9000.webp) center/cover no-repeat"></span></span>';
+    }
+
+    /* Словарь 5000 — nishon sifatida darslikning O'Z MUQOVASI
+       ("Русский язык за 2 месяца", Smart Plus). Oq-to'q sariq muqova
+       Тематический 9000 ning qora muqovasidan ajralib turadi. */
+    if (name === SLOVAR_ROOT) {
+      return '<span class="chat-av" aria-hidden="true" style="position:relative;background:#f3f4f6">' +
+        '<span style="position:absolute;inset:0;background:url(assets/img/vocab/slovar-5000.webp) center/cover no-repeat"></span></span>';
+    }
+
+    // Словарь 5000 ichidagi 4 asosiy so'z turkumlari uchun maxsus nishonlar
+    if (name === 'СУЩЕСТВИТЕЛЬНЫЕ') {
+      return '<span class="chat-av" style="background:#0284c7;color:#fff;font-size:13.5px;font-weight:900;letter-spacing:-0.5px">ОТ</span>';
+    }
+    if (name === 'ПРИЛАГАТЕЛЬНЫЕ') {
+      return '<span class="chat-av" style="background:#9333ea;color:#fff;font-size:13.5px;font-weight:900;letter-spacing:-0.5px">СФ</span>';
+    }
+    if (name === 'ГЛАГОЛЫ') {
+      return '<span class="chat-av" style="background:#059669;color:#fff;font-size:13.5px;font-weight:900;letter-spacing:-0.5px">ФЛ</span>';
+    }
+    if (name === 'НАРЕЧИЯ') {
+      return '<span class="chat-av" style="background:#d97706;color:#fff;font-size:13.5px;font-weight:900;letter-spacing:-0.5px">РВ</span>';
     }
 
     // 1-1000 folder badge
@@ -85,42 +109,296 @@
     return list;
   }
 
-  function loadDict(lang) {
-    return App.call('get_dict_data', null, { query: 'lang=' + lang }).then(function (j) {
-      V.lang = lang; V.order = j.order || []; V.data = {};
-      (j.items || []).forEach(function (it) {
-        (V.data[it.category] = V.data[it.category] || []).push({
-          ru: it.word_ru,
-          uz: it.word_uz,
-          note: it.note || '',
-          ex: it.example || it.ex || '',
-          /* .md dagi "Chalkashadi:" qatoridan kelgan qo'lda ko'rsatilgan
-             juftliklar. Ilgari bu yerda tashlab yuborilardi — ya'ni faylga
-             yozilgan juftlik hech qachon ishlatilmasdi. */
-          pairWith: (it.pair_with || '').split(',')
-            .map(function (x) { return x.trim(); })
-            .filter(Boolean),
-          /* Ma'no guruhi yorlig'i — bir xil yorliqli so'zlar bitta guruh.
-             Yozilishi o'xshash bo'lishi shart emas (иду / хожу / еду). */
-          meaningGroup: (it.meaning_group || '').trim(),
-          /* Boyitilgan maydonlar — hammasi oddiy bir qatorlik matn.
-             Server ustunlarining nomi bilan bir xil, faqat camelCase. */
-          partOfSpeech: (it.part_of_speech || '').trim(),
-          pronunciation: (it.pronunciation || '').trim(),
-          forms: (it.forms || '').trim(),
-          formation: (it.formation || '').trim(),
-          synonyms: (it.synonyms || '').trim(),
-          antonyms: (it.antonyms || '').trim(),
-          collocations: (it.collocations || '').trim(),
-          mnemonic: (it.mnemonic || '').trim()
-        });
+  var DICT_MAX_AGE = 5 * 60 * 1000;
+  var dictionaries = new Map();
+
+  function getDict(lang) {
+    var entry = dictionaries.get(lang);
+    if (entry && (entry.pending || Date.now() - entry.started < DICT_MAX_AGE)) return entry.promise;
+    entry = { started: Date.now(), pending: true, value: entry && entry.value };
+    dictionaries.set(lang, entry);
+    entry.promise = App.call('get_dict_data', null, {
+      query: 'lang=' + encodeURIComponent(lang), timeout: 12000
+    }).then(function (result) {
+      if (!result || !Array.isArray(result.items)) throw new Error('Lug‘at javobi to‘liq emas.');
+      return result;
+    }).catch(function (error) {
+      if (entry.value) throw error;
+      var options = typeof AbortSignal !== 'undefined' && AbortSignal.timeout
+        ? { signal: AbortSignal.timeout(3000) } : {};
+      return fetch('assets/data/snapshot.json', options).then(function (r) {
+        if (!r.ok) throw new Error('Lug‘at yuklanmadi.');
+        return r.json();
+      }).then(function (snapshot) {
+        var result = snapshot && snapshot.dict && snapshot.dict[lang];
+        if (!result || !Array.isArray(result.items)) throw new Error('Lug‘at yuklanmadi.');
+        entry.started -= DICT_MAX_AGE - 30000;
+        return result;
       });
-      V.order.forEach(function (c) { if (!V.data[c]) V.data[c] = []; });
+    }).then(function (j) {
+      if (dictionaries.get(lang) !== entry) return getDict(lang);
+      var dict = normalizeDict(lang, j);
+      entry.value = dict;
+      return dict;
+    }).catch(function () {
+      if (dictionaries.get(lang) !== entry) return getDict(lang);
+      if (entry.value) {
+        entry.started = Date.now() - DICT_MAX_AGE + 30000;
+        return entry.value;
+      }
+      dictionaries.delete(lang);
+      return { lang: lang, order: [], data: {}, unavailable: true };
+    }).finally(function () { entry.pending = false; });
+    return entry.promise;
+  }
+
+  function normalizeDict(lang, j) {
+    var dict = { lang: lang, order: j.order || [], data: Object.create(null) };
+    (j.items || []).forEach(function (it) {
+      (dict.data[it.category] = dict.data[it.category] || []).push({
+        ru: it.word_ru,
+        uz: it.word_uz,
+        note: it.note || '',
+        ex: it.example || it.ex || '',
+        /* .md dagi "Chalkashadi:" qatoridan kelgan qo'lda ko'rsatilgan
+           juftliklar. Ilgari bu yerda tashlab yuborilardi — ya'ni faylga
+           yozilgan juftlik hech qachon ishlatilmasdi. */
+        pairWith: (it.pair_with || '').split(',')
+          .map(function (x) { return x.trim(); })
+          .filter(Boolean),
+        /* Ma'no guruhi yorlig'i — bir xil yorliqli so'zlar bitta guruh.
+           Yozilishi o'xshash bo'lishi shart emas (иду / хожу / еду). */
+        meaningGroup: (it.meaning_group || '').trim(),
+        /* Boyitilgan maydonlar — hammasi oddiy bir qatorlik matn.
+           Server ustunlarining nomi bilan bir xil, faqat camelCase. */
+        partOfSpeech: (it.part_of_speech || '').trim(),
+        pronunciation: (it.pronunciation || '').trim(),
+        forms: (it.forms || '').trim(),
+        formation: (it.formation || '').trim(),
+        synonyms: (it.synonyms || '').trim(),
+        antonyms: (it.antonyms || '').trim(),
+        collocations: (it.collocations || '').trim(),
+        mnemonic: (it.mnemonic || '').trim()
+      });
+    });
+    dict.order.forEach(function (c) { if (!dict.data[c]) dict.data[c] = []; });
+    return dict;
+  }
+
+  var catalogs = new Map();
+  var categoryRequests = new Map();
+  var CATEGORY_CACHE = 'yordamchi-vocab-categories-v1';
+
+  function catalogKey(lang) { return 'vocab_catalog_' + lang; }
+
+  function validCatalog(value) {
+    return value && Array.isArray(value.order) && value.counts && typeof value.counts === 'object';
+  }
+
+  function cachedCatalog(lang) {
+    try {
+      var value = JSON.parse(window.RemoteStorageBridge && RemoteStorageBridge.localGet(catalogKey(lang)));
+      if (validCatalog(value)) return value;
+    } catch (_) {}
+    return null;
+  }
+
+  function getCatalog(lang) {
+    var entry = catalogs.get(lang);
+    if (entry && (entry.pending || Date.now() - entry.started < DICT_MAX_AGE)) return entry.promise;
+    entry = { pending: true, started: Date.now() };
+    catalogs.set(lang, entry);
+    entry.promise = App.call('get_dict_data', null, { query: 'lang=' + lang + '&mode=catalog', timeout: 6500 })
+      .then(function (value) {
+        if (!validCatalog(value)) throw new Error('Lug‘at ro‘yxati to‘liq emas');
+        if (catalogs.get(lang) === entry && window.RemoteStorageBridge) {
+          try { RemoteStorageBridge.localSet(catalogKey(lang), JSON.stringify(value)); } catch (_) {}
+        }
+        return value;
+      }).catch(function () {
+        if (catalogs.get(lang) === entry) catalogs.delete(lang);
+        return cachedCatalog(lang) || { unavailable: true };
+      }).finally(function () { entry.pending = false; });
+    return entry.promise;
+  }
+
+  function categoryQuery(lang, cat) {
+    return 'lang=' + lang + '&mode=category&category=' + encodeURIComponent(cat);
+  }
+
+  function openCategoryCache() {
+    return window.caches ? caches.open(CATEGORY_CACHE).catch(function () { return null; }) : Promise.resolve(null);
+  }
+
+  function getCategory(lang, cat, refresh) {
+    var full = dictionaries.get(lang);
+    if (full && full.value && full.value.data[cat]) return Promise.resolve(full.value);
+    var temporary = tempRead()[lang];
+    if (temporary && temporary[cat]) {
+      var data = Object.create(null);
+      data[cat] = temporary[cat];
+      return Promise.resolve({ lang: lang, data: data, order: [cat] });
+    }
+    var query = categoryQuery(lang, cat);
+    var key = App.api + '?action=get_dict_data&' + query;
+    if (!refresh) {
+      return openCategoryCache().then(function (cache) {
+        if (!cache) return null;
+        return cache.match(key).then(async function (response) {
+          if (!response) return null;
+          return { raw: await response.json(), stored: Number(response.headers.get('X-Cached-At')) };
+        });
+      }).catch(function () { return null; }).then(function (saved) {
+        if (saved && Array.isArray(saved.raw.items)) {
+          if (Date.now() - saved.stored >= DICT_MAX_AGE) getCategory(lang, cat, true);
+          return normalizeDict(lang, saved.raw);
+        }
+        return getCategory(lang, cat, true);
+      });
+    }
+    if (categoryRequests.has(key)) return categoryRequests.get(key);
+    var request = App.call('get_dict_data', null, { query: query, timeout: 8000 }).then(function (raw) {
+      if (!Array.isArray(raw.items) || !Array.isArray(raw.order) ||
+          raw.order.length !== 1 || raw.order[0] !== cat) throw new Error('Lug‘at javobi to‘liq emas');
+      if (categoryRequests.get(key) === request) {
+        // Avvalgi nusxa xato javob bilan almashtirilmaydi.
+        return openCategoryCache().then(function (cache) {
+          if (cache && categoryRequests.get(key) === request) return cache.put(key, new Response(JSON.stringify(raw), { headers: { 'X-Cached-At': String(Date.now()) } }));
+        }).catch(function () {}).then(function () { return normalizeDict(lang, raw); });
+      }
+      return normalizeDict(lang, raw);
+    }).catch(function () {
+      return { unavailable: true };
+    }).finally(function () {
+      if (categoryRequests.get(key) === request) categoryRequests.delete(key);
+    });
+    categoryRequests.set(key, request);
+    return request;
+  }
+
+  function hasCategory(lang, cat) {
+    return V.lang === lang && !!(V.data && V.data[cat]);
+  }
+
+  function loadCategory(lang, cat, anchor) {
+    return getCategory(lang, cat).then(function (dict) {
+      if (dict.unavailable || (anchor && !anchor.isConnected)) return dict;
+      if (V.lang !== lang || !V.data) {
+        V.lang = lang;
+        V.data = Object.create(null);
+      }
+      V.data[cat] = dict.data[cat] || [];
       mergeTemp(lang);
-      V.loaded = true;
-      return V;
+      return dict;
     });
   }
+
+  function withCategory(page, lang, cat, ready) {
+    if (hasCategory(lang, cat)) { ready(); return; }
+    var loading = page.querySelector('.load-wrap');
+    if (!loading) {
+      loading = document.createElement('div');
+      loading.className = 'load-wrap';
+      loading.textContent = 'Lug‘at yuklanmoqda…';
+      page.append(loading);
+    }
+    loadCategory(lang, cat, loading).then(function (dict) {
+      if (!loading.isConnected) return;
+      if (!dict.unavailable) {
+        if (loading.parentElement === page) loading.remove();
+        ready();
+        return;
+      }
+      loading.innerHTML = '<button type="button" class="btn sec">Qayta urinish</button>';
+      loading.querySelector('button').onclick = App.reload;
+    });
+  }
+
+  function vocabSections(dict, lang, folder) {
+    var isSlovarList = folder === SLOVAR_ROOT;
+    var order = [], map = {}, root = [];
+    var hid = hiddenCats(lang);
+    var hidF = hiddenFolders(lang);
+
+    dict.order.forEach(function (cat) {
+      if (hid.indexOf(cat) >= 0) return;              // lug'at yashiringan
+      if (underHiddenFolder(cat, hidF)) return;        // papkasi (yoki yuqorigi) yashiringan
+
+      var parent = catParent(cat);                     // to'liq papka yo'li
+      if (parent === folder) {                         // shu darajadagi lug'at
+        root.push({ full: cat, name: lastSeg(cat), count: (dict.counts ? dict.counts[cat] || 0 : (dict.data[cat] || []).length) });
+        return;
+      }
+      // Ichkaridami? Bevosita KEYINGI bo'lakni papka sifatida olamiz
+      var sub = childSeg(folder, parent);
+      if (!sub) return;
+      var path = folder ? folder + '/' + sub : sub;
+      if (!map[path]) { map[path] = { name: sub, items: 0, words: 0 }; order.push(path); }
+      map[path].items++;
+      map[path].words += (dict.counts ? dict.counts[cat] || 0 : (dict.data[cat] || []).length);
+    });
+
+    if (!folder) {
+      /* Asosiy lug'atlar ro'yxatida: 1-o'rinda 1-8000, 2-o'rinda Тематический 9000, 3-o'rinda Словарь 5000 */
+      var ROOT_PRIO = ['1-8000', TEMA_ROOT, SLOVAR_ROOT];
+      order.sort(function (a, b) {
+        var ia = ROOT_PRIO.indexOf(a);
+        var ib = ROOT_PRIO.indexOf(b);
+        if (ia >= 0 && ib >= 0) return ia - ib;
+        if (ia >= 0) return -1;
+        if (ib >= 0) return 1;
+        return 0;
+      });
+    } else if (isSlovarList) {
+      var sectionOrder = [
+        'СУЩЕСТВИТЕЛЬНЫЕ', 'ПРИЛАГАТЕЛЬНЫЕ', 'ГЛАГОЛЫ', 'НАРЕЧИЯ',
+        'ЛЮДИ', 'ПРИРОДА', 'УЛИЦА', 'ДОМ', 'РЫНОК', 'ПРОДУКТЫ ПИТАНИЯ',
+        'ОДЕЖДА', 'ОРГАНЫ', 'ЖИВОТНЫЕ И ПТИЦЫ', 'ТРАНСПОРТ И ИНСТРУМЕНТЫ',
+        'РЕСТОРАН, ГОСТИНИЦА, АЭРОПОРТ, ВОКЗАЛ', 'ВРЕМЯ', 'ДРУГИЕ СЛОВА',
+        'РАЗГОВОРНЫЕ ФРАЗЫ'
+      ];
+      function rank(section) {
+        var index = sectionOrder.indexOf(section.name.trim().toUpperCase());
+        return index < 0 ? sectionOrder.length : index;
+      }
+      root.sort(function (a, b) { return rank(a) - rank(b); });
+    }
+    return { order: order, map: map, root: root };
+  }
+
+  App.vocabData = {
+    sections: vocabSections,
+    get: getDict,
+    catalog: getCatalog,
+    category: getCategory,
+    search: function (lang, term) {
+      return App.call('get_dict_data', null, {
+        query: 'lang=' + lang + '&mode=search&q=' + encodeURIComponent(term), timeout: 6500
+      }).then(function (raw) {
+        if (!Array.isArray(raw.items) || !Array.isArray(raw.order)) throw new Error('Qidiruv javobi to‘liq emas');
+        return normalizeDict(lang, raw);
+      }).catch(function () { return null; });
+    },
+    cached: function (lang) {
+      var entry = dictionaries.get(lang);
+      return entry && entry.value;
+    },
+    expire: function () {
+      dictionaries.forEach(function (entry) { if (entry.value) entry.started = 0; });
+      catalogs.clear();
+    },
+    invalidate: function (lang) {
+      if (lang) dictionaries.delete(lang);
+      else dictionaries.clear();
+      if (lang) catalogs.delete(lang);
+      else catalogs.clear();
+      categoryRequests.clear();
+      if (window.caches) caches.delete(CATEGORY_CACHE).catch(function () {});
+      if (!lang || V.lang === lang) {
+        V.data = Object.create(null);
+      }
+    }
+  };
 
   /* ================= Matndan yig'ilgan vaqtinchalik lug'at =================
      "O'qish" bo'limidagi C tugmasi shu yerga tayanadi: matndagi
@@ -132,8 +410,8 @@
           bir martalik ro'yxatlarga to'lib ketardi.
 
      Shuning uchun to'plam SHU QURILMADA saqlanadi (`localSet` — sinxron
-     qilinmaydigan kalit) va `loadDict` dan keyin `V.data` ga qo'shiladi.
-     `V.order` ga QO'SHILMAYDI — ya'ni Lug'at ro'yxatida ko'rinmaydi,
+     qilinmaydigan kalit) va kategoriya ochilganda `V.data` ga qo‘shiladi.
+     Lug‘at katalogiga qo‘shilmaydi,
      lekin barcha mashq ko'rinishlari uni oddiy lug'atdek ochadi. */
   var TEMP_KEY = 'vocab_text_sets_v1';
 
@@ -302,14 +580,16 @@
     var html = '';
 
     if (folders.length) {
+      var catalog = cachedCatalog(a.lang);
+      var categoryOrder = catalog ? catalog.order : [];
       html += '<div class="list-label">Papkalar</div>' + folders.map(function (f) {
         // Papkadagi lug'atlar soni (yashiringan bo'lsa ham bazada turadi)
         // Papka ICHIDAGI hamma lug'at (ichma-ich papkalar bilan birga)
-        var inside = V.order.filter(function (c) {
+        var inside = categoryOrder.filter(function (c) {
           var p = catParent(c);
           return p === f || p.indexOf(f + '/') === 0;
         });
-        var words = inside.reduce(function (s, c) { return s + (V.data[c] || []).length; }, 0);
+        var words = inside.reduce(function (sum, c) { return sum + (catalog.counts[c] || 0); }, 0);
         return '<div class="list-row">' +
           '<span class="li-ic" style="background:var(--accent-soft);color:var(--accent)" data-icon="archive" data-icon-size="15"></span>' +
           '<div class="li-main"><div class="li-title">' + App.esc(f) + '</div>' +
@@ -374,6 +654,7 @@
       var up = inFolder.indexOf('/') < 0 ? '' : inFolder.slice(0, inFolder.lastIndexOf('/'));
       var backView = inFolder ? 'vocab' : (lang === 'russian' ? 'russian' : 'english');
       var backParams = inFolder ? { lang: lang, folder: up } : null;
+      var cached = cachedCatalog(lang) || App.vocabData.cached(lang);
 
       /* Tugmalar BITTA ixcham qatorda — yozuvsiz, faqat belgi.
          Foydalanuvchi qaysi tugma nima qilishini biladi, ekran joyi esa
@@ -391,7 +672,9 @@
         '</div>') +
         (inFolder ? '<div class="lib-crumb" id="voc-crumb"></div>' : '') +
         '<div id="vocab-mis-entry"></div>' +
-        '<div id="vocab-list"><div class="load-wrap"><div class="spinner"></div></div></div>';
+        '<div id="vocab-list">' + (cached ? '' :
+          '<div class="load-wrap" role="status"><div class="spinner" aria-hidden="true"></div><span>Lug‘at yuklanmoqda…</span></div>') +
+        '</div>';
       App.icons(page);
 
       // Yo'l ko'rsatkichi (breadcrumb) — chuqur papkada qayerdaligi bilinsin
@@ -412,8 +695,9 @@
       }
 
       // Xatolar bo'limi — faqat xato so'zlar bo'lsa ko'rinadi
+      var mistakeBox = page.querySelector('#vocab-mis-entry');
       loadMistakes(lang).then(function (list) {
-        var box = App.el('vocab-mis-entry'); if (!box || !list.length) return;
+        var box = mistakeBox; if (!box.isConnected || !list.length) return;
         box.innerHTML = '<div class="chat-list" style="margin-bottom:12px">' +
           '<button class="chat-row" data-act="go" data-arg=\'' + App.arg({ v: 'vocab_mistakes', p: { lang: lang } }) + '\'>' +
           '<span class="chat-av chat-av-num" style="background:#fff;color:var(--danger,#ef4444);font-size:18px;font-weight:800"><span data-icon="alert" data-icon-size="20"></span></span>' +
@@ -423,8 +707,17 @@
         App.icons(box);
       }).catch(function () {});
 
-      loadDict(lang).then(function () {
-        var box = App.el('vocab-list'); if (!box) return;
+      var listBox = page.querySelector('#vocab-list');
+      function renderDict(dict) {
+        var box = listBox;
+        if (!box.isConnected) return;
+        if (dict.unavailable) {
+          box.innerHTML = App.empty({ icon: 'alert', title: 'Lug‘at yuklanmadi', text: 'Ulanishni tekshirib qayta urinib ko‘ring.' }) +
+            '<button type="button" class="btn sec">Qayta urinish</button>';
+          box.querySelector('button').onclick = function () { App.reload(); };
+          App.icons(box);
+          return;
+        }
 
         /* ICHMA-ICH PAPKALAR. Kategoriya nomidagi har "/" bitta daraja:
            "курс/чтение/05.08.2026" -> курс > чтение papkalari ichida
@@ -432,92 +725,88 @@
            Ilgari faqat BIRINCHI "/" hisobga olinardi, shuning uchun ichma-ich
            papka yasab bo'lmasdi — qolgan qismi uzun nom bo'lib ko'rinardi. */
         var folder = params.folder || '';
-        var order = [], map = {}, root = [];
-        var hid = hiddenCats(lang);
-        var hidF = hiddenFolders(lang);
-
-        V.order.forEach(function (cat) {
-          if (hid.indexOf(cat) >= 0) return;              // lug'at yashiringan
-          if (underHiddenFolder(cat, hidF)) return;        // papkasi (yoki yuqorigi) yashiringan
-
-          var parent = catParent(cat);                     // to'liq papka yo'li
-          if (parent === folder) {                         // shu darajadagi lug'at
-            root.push({ full: cat, name: lastSeg(cat), count: (V.data[cat] || []).length });
-            return;
-          }
-          // Ichkaridami? Bevosita KEYINGI bo'lakni papka sifatida olamiz
-          var sub = childSeg(folder, parent);
-          if (!sub) return;
-          var path = folder ? folder + '/' + sub : sub;
-          if (!map[path]) { map[path] = { name: sub, items: 0, words: 0 }; order.push(path); }
-          map[path].items++;
-          map[path].words += (V.data[cat] || []).length;
-        });
+        var isSlovarList = folder === SLOVAR_ROOT;
+        var sectionNumber = 0;
+        var sections = vocabSections(dict, lang, folder);
+        var order = sections.order, map = sections.map, root = sections.root;
 
         function catRow(it) {
-          var lockedC = !!(window.WordLock && WordLock.isLocked(it.full));
-          var actC = lockedC
-            ? 'data-act="vocabLocked" data-arg=\'' + App.arg({ p: it.full }) + '\''
-            : 'data-act="go" data-arg=\'' + App.arg({ v: 'vocab_practice', p: { lang: lang, cat: it.full } }) + '\'';
-          /* Qulflangan qatorda belgilash yo'q: uni hali ocholmaydi. */
-          var doneC = !lockedC && isMarked(lang, 'dict', it.full);
-          return '<div class="chat-item' + (lockedC ? ' chat-item-locked' : '') +
+          var actC = 'data-act="go" data-arg=\'' + App.arg({ v: 'vocab_practice', p: { lang: lang, cat: it.full } }) + '\'';
+          var doneC = isMarked(lang, 'dict', it.full);
+
+          var posClass = '';
+          var posTag = '';
+          if (it.name === 'СУЩЕСТВИТЕЛЬНЫЕ') {
+            posClass = ' chat-item-pos chat-item-noun';
+            posTag = ' <span class="tag-pos-noun">ОТ · Существительные</span>';
+          } else if (it.name === 'ПРИЛАГАТЕЛЬНЫЕ') {
+            posClass = ' chat-item-pos chat-item-adj';
+            posTag = ' <span class="tag-pos-adj">СФ · Прилагательные</span>';
+          } else if (it.name === 'ГЛАГОЛЫ') {
+            posClass = ' chat-item-pos chat-item-verb';
+            posTag = ' <span class="tag-pos-verb">ФЛ · Глаголы</span>';
+          } else if (it.name === 'НАРЕЧИЯ') {
+            posClass = ' chat-item-pos chat-item-adv';
+            posTag = ' <span class="tag-pos-adv">РВ · Наречия</span>';
+          }
+
+          var badge = isSlovarList && !posClass ? String(++sectionNumber) : it.name;
+          return '<div class="chat-item' + posClass +
             (doneC ? ' rm-done' : '') + '">' +
             '<button class="chat-row" ' + actC +
-              (lockedC ? '' : holdAttrs('dict', it.full, it.name)) + '>' +
-            avatarHtml(vocabBadgeHtml(it.name), doneC) +
+              holdAttrs('dict', it.full, it.name) + '>' +
+            avatarHtml(vocabBadgeHtml(badge), doneC) +
             '<span class="chat-main">' +
-              '<span class="chat-title">' + App.esc(it.name) + '</span>' +
+              '<span class="chat-title">' + App.esc(it.name) + posTag + '</span>' +
               '<span class="chat-sub">' + it.count + ' so\'z' + (doneC ? ' · yodlandi' : '') + '</span>' +
             '</span>' +
-            (lockedC ? '' : '<span class="rm-hold-bar"></span>') +
-            (lockedC
-              ? '<span class="chat-lock" data-icon="lock" data-icon-size="15"></span>'
-              : '<span class="chat-arrow" data-icon="arrowLeft" data-icon-size="16"></span>') +
+            '<span class="rm-hold-bar"></span>' +
+            '<span class="chat-arrow" data-icon="arrowLeft" data-icon-size="16"></span>' +
             '</button></div>';
         }
 
         /* Papka qatori: asosiy qismi ichkariga kiradi, yonidagi tugma menyu
            (button ichida button bo'lmaydi — shuning uchun o'ram div). */
         var html = '';
+        if (isSlovarList && root.length) {
+          html = '<div class="chat-list">' + root.map(catRow).join('') + '</div>';
+        }
         if (order.length) {
           html += '<div class="chat-list">' + order.map(function (path) {
             var f = map[path];
-            var isTema  = (f.name === TEMA_ROOT);
-            var isMagic = (f.name === '1-8000' || (f.name === '1-1000' && !folder));
-            /* Ichki tugma har ikkala holatda ham shaffof bo'ladi — rang
-               o'ram `div` da, aks holda ikki fon ustma-ust tushardi. */
+            var isTema   = (f.name === TEMA_ROOT);
+            var isSlovar = (f.name === SLOVAR_ROOT);
+            var is8000 = f.name === '1-8000' && !folder;
+            var isMagic = f.name === '1-1000' && !folder;
+            /* Ichki tugma barcha holatda ham shaffof bo'ladi — rang
+               o'ram `div` da, aks holda ikki fon ustma-ust tushardi.
+               Slova 5000 porlamaydi (magicClass qo'shilmaydi), bosiq qahrabo. */
             var magicClass = (isMagic || isTema) ? ' chat-row-magic' : '';
-            var itemClass = isTema ? ' chat-item-tema' : (isMagic ? ' chat-item-magic' : '');
+            var itemClass = is8000 ? ' lexicon-8000' : isTema ? ' chat-item-tema' : (isSlovar ? ' chat-item-slovar' : (isMagic ? ' chat-item-magic' : ''));
             var titleExtra = isTema
               ? ' <span class="tag-tema">9 000 So\'z · 257 mavzu</span>'
-              : (f.name === '1-8000' ? ' <span class="tag-magic">✨ 8 000 So\'z</span>'
+              : (isSlovar
+                ? ' <span class="tag-slovar">5 200 So\'z · 25 toifa</span>'
                 : (isMagic ? ' <span class="tag-magic">✨ 1 000 So\'z</span>' : ''));
-            /* Qulflangan papka KO'RINADI (nima kutayotgani bilinsin),
-               lekin bosilganda ichiga o'tmaydi — tushuntirish chiqadi. */
-            var lockedF = !!(window.WordLock && WordLock.isLocked(path));
-            var actF = lockedF
-              ? 'data-act="vocabLocked" data-arg=\'' + App.arg({ p: path }) + '\''
-              : 'data-act="go" data-arg=\'' + App.arg({ v: 'vocab', p: { lang: lang, folder: path } }) + '\'';
-            var doneF = !lockedF && isMarked(lang, 'dictfolder', path);
-            return '<div class="chat-item' + itemClass + (lockedF ? ' chat-item-locked' : '') +
+            var actF = 'data-act="go" data-arg=\'' + App.arg({ v: 'vocab', p: { lang: lang, folder: path } }) + '\'';
+            var doneF = isMarked(lang, 'dictfolder', path);
+            return '<div class="chat-item' + itemClass +
               (doneF ? ' rm-done' : '') + '">' +
               '<button class="chat-row' + magicClass + '" ' + actF +
-                (lockedF ? '' : holdAttrs('dictfolder', path, f.name)) + '>' +
-              avatarHtml(vocabBadgeHtml(f.name, lang === 'russian' ? path : ''), doneF) +
+                holdAttrs('dictfolder', path, f.name) + '>' +
+              avatarHtml(vocabBadgeHtml(isSlovarList ? String(++sectionNumber) : f.name,
+                lang === 'russian' ? path : ''), doneF) +
               '<span class="chat-main">' +
-                '<span class="chat-title">' + App.esc(f.name) + titleExtra + '</span>' +
+                '<span class="chat-title">' + (is8000 ? '8 000 so‘zlik lug‘at' : App.esc(f.name)) + titleExtra + '</span>' +
                 '<span class="chat-sub">' + f.items + ' bo\'lim · ' + f.words + ' so\'z' +
                 (doneF ? ' · yodlandi' : '') + '</span>' +
               '</span>' +
-              (lockedF ? '' : '<span class="rm-hold-bar"></span>') +
-              (lockedF
-                ? '<span class="chat-lock" data-icon="lock" data-icon-size="15"></span>'
-                : '<span class="chat-arrow" data-icon="arrowLeft" data-icon-size="16"></span>') +
+              '<span class="rm-hold-bar"></span>' +
+              '<span class="chat-arrow" data-icon="arrowLeft" data-icon-size="16"></span>' +
               '</button></div>';
           }).join('') + '</div>';
         }
-        if (root.length) {
+        if (root.length && !isSlovarList) {
           if (order.length) html += '<div class="list-label" style="margin-top:16px">Lug\'atlar</div>';
           html += '<div class="chat-list">' + root.map(catRow).join('') + '</div>';
         }
@@ -530,8 +819,8 @@
         /* Yashiringanlar — FAQAT o'sha narsa yashirilgan papkada ko'rinadi.
            Ilgari global ro'yxat ishlatilgani uchun bu qator har bir papkada,
            hatto hech narsa yashirilmagan ichki papkalarda ham chiqardi. */
-        var hidHere = hid.filter(function (c) { return catParent(c) === folder; });
-        var hidFHere = hidF.filter(function (f) { return catParent(f) === folder; });
+        var hidHere = hiddenCats(lang).filter(function (c) { return catParent(c) === folder; });
+        var hidFHere = hiddenFolders(lang).filter(function (f) { return catParent(f) === folder; });
         if (hidHere.length || hidFHere.length) {
           var parts = [];
           if (hidFHere.length) parts.push(hidFHere.length + ' papka');
@@ -548,8 +837,14 @@
         box.innerHTML = html || App.empty({ icon: 'list', title: 'Kategoriya yo\'q', text: 'Yuqoridagi tugma bilan birinchi kategoriyani qo\'shing.' });
         App.icons(box);
         bindHold(box, lang);
-      }).catch(function (e) {
-        var box = App.el('vocab-list'); if (box) box.innerHTML = App.empty({ icon: 'alert', title: 'Xatolik', text: e.message });
+      }
+
+      if (cached) renderDict(cached);
+      getCatalog(lang).then(function (fresh) {
+        if (!listBox.isConnected || (fresh.unavailable && cached)) return;
+        if (cached && JSON.stringify(cached.order) === JSON.stringify(fresh.order) &&
+            JSON.stringify(cached.counts) === JSON.stringify(fresh.counts)) return;
+        renderDict(fresh);
       });
     }
   });
@@ -943,23 +1238,23 @@
 
   App.actions.vocabDeleteMD = function (a) {
     if (window.Auth && Auth.isReadOnly && Auth.isReadOnly()) { App.toast("Faqat administrator uchun"); return; }
-    if (confirm(a.mdId + ' ni o\'chirishni xohlaysizmi?')) {
+    App.confirm('“' + a.mdId + '” o‘chirilsinmi?', function () {
       var mdFiles = {};
       try { mdFiles = JSON.parse(localStorage.getItem('vocab_md_files_v1_' + a.lang) || '{}'); } catch(ex) {}
-      var wasIn = mdFolderOf(a.lang, a.mdId);
       delete mdFiles[a.mdId];
       localStorage.setItem('vocab_md_files_v1_' + a.lang, JSON.stringify(mdFiles));
       // Papka yozuvi ham tozalansin — aks holda xarita asta-sekin axlat to'playdi
       var fmap = mdFolders(a.lang);
       delete fmap[a.mdId];
       setMdFolders(a.lang, fmap);
-      App.go('vocab_md_list', { lang: a.lang });
-    }
+      App.closeSheet(); App.toast('O‘chirildi'); App.go('vocab_md_list', { lang: a.lang });
+    }, { danger: true, yes: 'O‘chirish' });
   };
 
   /* ---------- MD Kitoblar alohida sahifasi ---------- */
     var SYSTEM_MD_BOOKS = {
     russian: [
+      { id: 'Rus_tili_slovar_5000', title: '📙 Rus tili Amaliy lug\'at (5200 so\'z · 25 toifa)', file: 'Rus_tili_slovar_5000.md', desc: '5 203 ta so\'z: Ruscha, O\'zbekcha, Tushuntirish izohi va namunaviy gaplar bilan', isSys: true },
       { id: '229_ta_fel_MUKAMMAL', title: '🔥 229 ta Rus tili Fe\'llari (Mukammal AI Lug\'at)', file: '229_ta_fel_MUKAMMAL.md', desc: '229 ta asosiy fe\'llar: Infinitiv, Shakl, Vid juftligi, Sinonimlar va Misollar bilan', isSys: true },
       { id: 'Rus_tili_1000_soz_MUKAMMAL', title: '⭐ Rus tili 1000 so\'z (Mukammal Tavsifli AI Lug\'at)', file: 'Rus_tili_1000_soz_MUKAMMAL.md', desc: '1 000 ta so\'z: Qayerda, Shakl, Vid juftligi, Ma\'nodosh va Misollar bilan', isSys: true },
       { id: 'Rus_tili_8000_soz_TARJIMA', title: 'Rus tili 8000 so\'z (Tarjima bilan)', file: 'Rus_tili_8000_soz_TARJIMA.md', desc: '8 000 ta ruscha so\'z o\'zbekcha tarjimalari bilan', isSys: true },
@@ -1124,8 +1419,9 @@
   App.actions.vocabSendSheet = function (a) {
     if (window.Auth && Auth.isReadOnly && Auth.isReadOnly()) { App.toast("Faqat administrator uchun"); return; }
     var lang = a.lang === 'russian' ? 'russian' : 'english';
-    loadDict(lang).then(function () {
-      var cats = V.order.slice();
+    getCatalog(lang).then(function (catalog) {
+      if (catalog.unavailable) { App.toast('Lug‘at ro‘yxati yuklanmadi.'); return; }
+      var cats = catalog.order;
       var selected = {};
       var today = new Date();
       var todayStr = today.getFullYear() + '-' + ('0' + (today.getMonth() + 1)).slice(-2) + '-' + ('0' + today.getDate()).slice(-2);
@@ -1196,7 +1492,7 @@
       var words = parseWords(sh.querySelector('#vc-text').value);
       if (!name) return App.toast('Kategoriya nomini kiriting');
       if (!words.length) return App.toast('Kamida bitta so\'z kerak — formatni tekshiring');
-      App.call('save_dict_cat', { lang: a.lang, category: name, words: words }).then(function () {
+      App.call('save_dict_cat', { lang: a.lang, category: name, words: words, create_only: true }).then(function () {
         App.closeSheet(); App.toast('✅ ' + words.length + ' ta so\'z saqlandi'); App.reload();
       }).catch(function (e) { App.toast('⚠️ ' + e.message); });
     };
@@ -1356,22 +1652,6 @@
     '  oxirgi so\'zlarga sayoz yozadi.',
     ''
   ].join('\n');
-
-  /* Qulflangan bo'lim bosilganda. Jim turish yomon — foydalanuvchi
-     tugma buzuq deb o'ylaydi. Nima uchun yopiqligi va qayerdan ochilishi
-     aytiladi. */
-  App.actions.vocabLocked = function (a) {
-    var name = String((a && a.p) || '').split('/').pop();
-    App.sheet(
-      '<p style="margin:0 0 10px;font-size:14px"><b>' + App.esc(name) + '</b> hozircha qulflangan.</p>' +
-      '<p class="muted" style="margin:0 0 14px;font-size:13px;line-height:1.5">' +
-      'Qulflangan bo\'limlar lentada, qidiruvda va mashqlarda ham chiqmaydi — ' +
-      'diqqat ochiq bo\'limga qaratilsin uchun. Tayyor bo\'lganingizda ' +
-      '<b>Sozlamalar &rarr; Lug\'at qulfi</b> dan ochasiz.</p>' +
-      '<button class="btn" data-act="go" data-arg=\'' + App.arg({ v: 'settings' }) + '\'>Sozlamalarga o\'tish</button>',
-      { title: 'Qulflangan' }
-    );
-  };
 
   App.actions.vocabAiGuide = function (a) {
     var html =
@@ -1616,14 +1896,6 @@
   }
   /* Tanlangan oraliqdagi so'zlar (asl tartibda — aralashtirilmaydi) */
   function rangedWords(lang, cat) {
-    /* Ikkinchi to'siq. Kirish qatorda yopilgan, lekin mashqqa boshqa yo'l
-       bilan (eski havola, saqlangan holat) kelib qolinsa ham qulflangan
-       kategoriyadan so'z chiqmasligi kerak. */
-    /* `window.` prefiksi ikkala joyda ham yozilgan. Aralash yozuv
-       (`window.WordLock` tekshiruvi + yalang'och `WordLock` chaqiruvi)
-       brauzerda ishlaydi, chunki ular global — lekin bu tasodif, va
-       modul boshqa muhitda yuklansa darrov yiqiladi. */
-    if (window.WordLock && window.WordLock.isLocked(cat)) return [];
     var words = V.data[cat] || [];
     if (!words.length) return [];
     /* ORALIQ HAR DOIM ISHLAYDI — "Hammasi" yoqilganda ham.
@@ -1680,6 +1952,18 @@
   };
 
   /* ---------- Amaliyot tanlash ---------- */
+  var practiceMethods = [
+    ['vocab_reels', 'play', 'Reels', 'btn-reels-ig'],
+    ['vocab_flash', 'refresh', 'Flashcardlar', 'sec m-flash'],
+    ['vocab_dict', 'book', 'Lug\'at (so\'z va tarjima)', 'sec m-dict'],
+    ['vocab_memo', 'check', 'Yodlash (svayp)', 'sec m-memo'],
+    ['vocab_speaker', 'volume', 'Tinglash (Speaker)', 'sec m-speaker'],
+    ['vocab_quiz', 'target', 'Test (4 variantdan)', 'sec m-quiz'],
+    ['vocab_list', 'list', 'So\'zlar ro\'yxati', 'sec m-list']
+  ];
+
+  App.vocabData.practiceMethods = practiceMethods;
+
   function methodBtn(v, lang, cat, icon, label, cls) {
     return '<button class="btn ' + (cls || 'sec') + '" data-act="go" data-arg=\'' + App.arg({ v: v, p: { lang: lang, cat: cat } }) +
       '\'><span data-icon="' + icon + '" data-icon-size="16"></span>' + label + '</button>';
@@ -1696,7 +1980,7 @@
         return;
       }
 
-      var loaded = V.lang === lang && V.data[cat];
+      var loaded = hasCategory(lang, cat);
       if (!loaded) {
         var isRO = (window.Auth && Auth.isReadOnly && Auth.isReadOnly()) ||
                    App.vocabText.isTemp(lang, cat);
@@ -1709,11 +1993,19 @@
       page.innerHTML = topbar(lastSeg(cat), 'vocab', backParams, rightTopHtml) +
           '<div class="load-wrap"><div class="spinner"></div></div>';
         App.icons(page);
-        loadDict(lang).then(function () { App.reload(); });
+        var loading = page.querySelector('.load-wrap');
+        loadCategory(lang, cat, loading).then(function (dict) {
+          if (!loading.isConnected) return;
+          if (!dict.unavailable) App.reload();
+          else {
+            loading.innerHTML = '<button type="button" class="btn sec">Lug‘atni qayta yuklash</button>';
+            loading.querySelector('button').onclick = App.reload;
+          }
+        });
         return;
       }
 
-      var total = V.data[cat].length;
+      var total = (V.data[cat] || []).length;
       var r = getRange(lang, cat, total);
       var full = r && r.from === 1 && r.to === total;
       var allOn = isAllMode(lang, cat);
@@ -1766,21 +2058,11 @@
         /* Har bir mashqning o'z rangi bor (uslublar: learn.css, `.m-*`).
            Reels — eng yorqini, u asosiy rejim bo'lgani uchun shunday qoladi.
            Qolganlari yumshoqroq: ro'yxat chalkash bo'lib ketmasin. */
-        methodBtn('vocab_reels', lang, cat, 'play', 'Reels', 'btn-reels-ig') +
-        methodBtn('vocab_flash', lang, cat, 'refresh', 'Flashcardlar', 'sec m-flash') +
-        methodBtn('vocab_dict', lang, cat, 'book', 'Lug\'at (so\'z va tarjima)', 'sec m-dict') +
-        /* Juftlash va Ovozli lug'at VAQTINCHA yashirilgan (foydalanuvchi
-           so'rovi). Rejimlarning o'zi joyida — to'g'ridan-to'g'ri havola
-           bilan ochiladi, faqat bu ro'yxatda ko'rinmaydi. */
-        /* methodBtn('vocab_pair', lang, cat, 'copy', 'Juftlash (o\'xshash so\'zlar)', 'sec m-pair') + */
-        methodBtn('vocab_memo', lang, cat, 'check', 'Yodlash (svayp)', 'sec m-memo') +
-        methodBtn('vocab_speaker', lang, cat, 'volume', 'Tinglash (Speaker)', 'sec m-speaker') +
-        /* methodBtn('vocab_speech', lang, cat, 'mic', 'Ovozli lug\'at', 'sec m-speech') + */
-        methodBtn('vocab_quiz', lang, cat, 'target', 'Test (4 variantdan)', 'sec m-quiz') +
-        methodBtn('vocab_list', lang, cat, 'list', 'So\'zlar ro\'yxati', 'sec m-list') +
+        practiceMethods.map(function (method) {
+          return methodBtn(method[0], lang, cat, method[1], method[2], method[3]);
+        }).join('') +
         '</div>';
       App.icons(page);
-      if (!loaded) loadDict(lang).then(App.reload);
     }
   });
 
@@ -1813,7 +2095,7 @@
           attachMemoSwipe(el, words[+el.getAttribute('data-i')], lang, cat);
         });
       };
-      if (V.lang === lang && V.data[cat]) start(); else loadDict(lang).then(start);
+      withCategory(page, lang, cat, start);
     }
   });
 
@@ -1921,7 +2203,7 @@
         });
         App.el('spk-toggle').onclick = function () { SPK.playing ? spkStop() : spkStart(); };
       };
-      if (V.lang === lang && V.data[cat]) start(); else loadDict(lang).then(start);
+      withCategory(page, lang, cat, start);
     }
   });
 
@@ -2040,7 +2322,7 @@
         App.el('sr-next').onclick = function () { srAdvance(); };
         srRender();
       };
-      if (V.lang === lang && V.data[cat]) start(); else loadDict(lang).then(start);
+      withCategory(page, lang, cat, start);
     }
   });
 
@@ -2407,8 +2689,7 @@
       var mb = App.el('vd-menu');
       if (mb) mb.onclick = function () { vdMenuSheet(page, lang, cat); };
 
-      if (V.lang === lang && V.data[cat]) vdPaint(page, lang, cat);
-      else loadDict(lang).then(function () { vdPaint(page, lang, cat); });
+      withCategory(page, lang, cat, function () { vdPaint(page, lang, cat); });
     }
   });
 
@@ -3131,7 +3412,7 @@
 
       App.el('vl-q').oninput = render;
       App.el('vl-add').onclick = function () { wordSheet(page, lang, cat, -1, render); };
-      if (V.lang === lang && V.data[cat]) render(); else loadDict(lang).then(render);
+      withCategory(page, lang, cat, render);
     }
   });
 
@@ -3210,7 +3491,7 @@
         }
         draw();
       };
-      if (V.lang === lang && V.data[cat]) start(); else loadDict(lang).then(start);
+      withCategory(page, lang, cat, start);
     }
   });
 
@@ -3315,7 +3596,7 @@
         };
         renderFlashPage(page);
       };
-      if (V.lang === lang && V.data[cat]) start(); else loadDict(lang).then(start);
+      withCategory(page, lang, cat, start);
     }
   });
 
@@ -3620,7 +3901,8 @@
       '\'><span data-icon="arrowLeft" data-icon-size="20"></span></button>' +
       '<h1>' + (FC.src === 'snapshot' ? 'Saqlangan versiya'
         : FC.src === 'mistakes' ? 'Xatolar' : FC.src === 'due' ? 'Takrorlash' : 'Flashcardlar') + '</h1>' +
-      '<button class="icon-btn ghost" id="fc-mute" style="margin-left:auto"><span data-icon="volume" data-icon-size="18"></span></button>' +
+      '<button class="icon-btn ghost" id="fc-mis-btn" style="margin-left:auto" aria-label="Xato qilganlar ro\'yxati" title="Xato qilganlar ro\'yxati"><span data-icon="list" data-icon-size="18"></span></button>' +
+      '<button class="icon-btn ghost" id="fc-mute" style="margin-left:4px"><span data-icon="volume" data-icon-size="18"></span></button>' +
       finishBtnHtml('vocabFlashFinish').replace('margin-left:auto', 'margin-left:4px') + '</div>' +
 
       '<div id="fc-body" style="display:flex;flex-direction:column">' +
@@ -3638,7 +3920,7 @@
       '<div class="stat-strip" style="margin:0 0 10px">' +
       '<div class="s"><div class="n" id="fc-idx">1/' + FC.list.length + '</div><div class="l">Progress</div></div>' +
       '<div class="s"><div class="n" style="color:var(--success)" id="fc-good">0</div><div class="l">Bildim</div></div>' +
-      '<div class="s"><div class="n" style="color:var(--danger)" id="fc-bad">0</div><div class="l">Bilmadim</div></div>' +
+      '<div class="s" id="fc-bad-box" style="cursor:pointer" title="Xato qilganlarni ko\'rish"><div class="n" style="color:var(--danger)" id="fc-bad">0</div><div class="l">Bilmadim</div></div>' +
       '</div>' +
 
       '<div class="fc-wrap" id="fc-card-wrap">' +
@@ -3680,6 +3962,8 @@
         renderCard(page);
       };
     });
+    App.el('fc-mis-btn').onclick = function () { openFcMistakesSheet(); };
+    App.el('fc-bad-box').onclick = function () { openFcMistakesSheet(); };
     App.el('fc-mute').onclick = function () {
       FC.muted = !FC.muted; localStorage.setItem('vocab_muted', FC.muted ? '1' : '0');
       App.toast(FC.muted ? '🔇 Ovoz o\'chirildi' : '🔊 Ovoz yoqildi');
@@ -3877,9 +4161,123 @@
     window.addEventListener('touchend', end);
   }
 
+  function uniqueFcMistakes() {
+    var list = (FC && FC.mistakes) ? FC.mistakes : [];
+    var seen = {};
+    var out = [];
+    list.forEach(function (w) {
+      var cat = w.cat || FC.cat || 'Xatolar';
+      var key = cat + '::' + w.ru;
+      if (seen[key]) return;
+      seen[key] = true;
+      out.push({ ru: w.ru, uz: w.uz, cat: cat });
+    });
+    return out;
+  }
+
+  function mistakesToTxt(list, lang, titleLabel) {
+    var byCat = {};
+    list.forEach(function (w) {
+      var c = w.cat || 'Umumiy';
+      (byCat[c] = byCat[c] || []).push(w);
+    });
+    var lines = [
+      'Xato qilingan so\'zlar — ' + misLabel(lang) + (titleLabel ? ' (' + titleLabel + ')' : ''),
+      'Jami: ' + list.length + ' ta so\'z',
+      '========================================',
+      ''
+    ];
+    Object.keys(byCat).forEach(function (cat) {
+      lines.push('[' + cat + ']');
+      byCat[cat].forEach(function (w, idx) {
+        lines.push((idx + 1) + '. ' + w.ru + ' — ' + w.uz);
+      });
+      lines.push('');
+    });
+    return lines.join('\n');
+  }
+
+  function fcMistakesFileMeta() {
+    var words = uniqueFcMistakes();
+    var today = new Date();
+    var dateLabel = today.getFullYear() + '-' + ('0' + (today.getMonth() + 1)).slice(-2) + '-' + ('0' + today.getDate()).slice(-2);
+    var timeLabel = ('0' + today.getHours()).slice(-2) + ':' + ('0' + today.getMinutes()).slice(-2);
+    var catName = FC.cat || (FC.src === 'mistakes' ? 'Xatolar' : 'Flashcard');
+    var filename = 'Xatolar — ' + misLabel(FC.lang) + ' (' + dateLabel + ').txt';
+    var text = mistakesToTxt(words, FC.lang, catName + ', ' + dateLabel + ' ' + timeLabel);
+    return { words: words, filename: filename, text: text, dateLabel: dateLabel };
+  }
+
+  function downloadFcMistakesToDevice() {
+    var meta = fcMistakesFileMeta();
+    if (!meta.words.length) { App.toast('⚠️ Xato qilingan so\'z yo\'q'); return; }
+    App.download(meta.filename, meta.text, 'text/plain');
+    App.toast('✅ Qurilmaga yuklandi');
+  }
+
+  function sendFcMistakesToTelegram(btn) {
+    var meta = fcMistakesFileMeta();
+    if (!meta.words.length) { App.toast('⚠️ Xato qilingan so\'z yo\'q'); return; }
+    var origHtml = btn ? btn.innerHTML : '';
+    if (btn) { btn.disabled = true; btn.textContent = 'Yuborilmoqda...'; }
+    var caption = '📝 Flashcard xatolari (' + misLabel(FC.lang) + ') · ' + meta.words.length + ' ta so\'z';
+    App.call('boost_send_document', {
+      filename: meta.filename,
+      content: meta.text,
+      caption: caption
+    }).then(function () {
+      App.toast('✅ Boostday orqali Telegramga yuborildi');
+    }).catch(function (e) {
+      App.toast('⚠️ ' + (e && e.message ? e.message : 'Yuborib bo\'lmadi'));
+    }).finally(function () {
+      if (btn) {
+        btn.disabled = false;
+        btn.innerHTML = origHtml;
+        App.icons(btn);
+      }
+    });
+  }
+
+  function openFcMistakesSheet() {
+    var meta = fcMistakesFileMeta();
+    var words = meta.words;
+    if (!words.length) {
+      var emptySh = App.sheet(
+        App.empty({ icon: 'trophy', title: 'Xato so\'z yo\'q', text: 'Bu sessiyada hali "Bilmadim" bosilmagan.' }),
+        { title: 'Xato qilganlar' }
+      );
+      App.icons(emptySh);
+      return;
+    }
+    var html =
+      '<p class="muted" style="font-size:13px;margin:-4px 0 12px">' + words.length + ' ta so\'zda xato qilindi. Ustiga bossangiz o\'qib beradi.</p>' +
+      '<div class="btn-row" style="margin:0 0 14px">' +
+      '<button class="btn sec" id="fc-mis-dl-dev"><span data-icon="download" data-icon-size="16"></span>Qurilmaga (.txt)</button>' +
+      '<button class="btn" id="fc-mis-dl-tg"><span data-icon="message" data-icon-size="16"></span>Telegramga (.txt)</button>' +
+      '</div>' +
+      '<div id="fc-mis-sheet-list">' +
+      words.map(function (w, i) {
+        return '<div class="list-row fc-mis-row" data-i="' + i + '" style="cursor:pointer">' +
+          '<div class="li-main"><div class="li-title">' + App.esc(w.ru) + '</div>' +
+          '<div class="li-sub">' + App.esc(w.uz) + ' · <span class="muted">' + App.esc(w.cat) + '</span></div></div>' +
+          '<span data-icon="volume" data-icon-size="16" style="color:var(--hint)"></span></div>';
+      }).join('') +
+      '</div>';
+    var sh = App.sheet(html, { title: 'Xato qilganlar (' + words.length + ')' });
+    App.icons(sh);
+    sh.querySelector('#fc-mis-dl-dev').onclick = function () { downloadFcMistakesToDevice(); };
+    var tgBtn = sh.querySelector('#fc-mis-dl-tg');
+    tgBtn.onclick = function () { sendFcMistakesToTelegram(tgBtn); };
+    sh.querySelectorAll('.fc-mis-row').forEach(function (row) {
+      var w = words[+row.getAttribute('data-i')];
+      row.onclick = function () { speakWord(w.ru, FC.lang); };
+    });
+  }
+
   function showFlashResult(page) {
     var total = FC.good + FC.bad;
     var pct = total ? Math.round((FC.good / total) * 100) : 0;
+    var misWords = uniqueFcMistakes();
     page.innerHTML =
       '<div style="text-align:center;padding-top:8px">' +
       '<div class="res-circle"><span>' + pct + '%</span></div>' +
@@ -3889,10 +4287,16 @@
       '<div class="s"><div class="n" style="color:var(--danger)">' + FC.bad + '</div><div class="l">Bilmadim</div></div>' +
       '<div class="s"><div class="n">' + total + '</div><div class="l">Jami</div></div>' +
       '</div>' +
-      (FC.mistakes.length
-        ? '<button class="btn" id="fc-retry">⚠ Bilmagan (' + FC.mistakes.length + ') so\'zlarni qaytarish</button>'
+      (misWords.length
+        ? '<button class="btn" id="fc-retry">⚠ Bilmagan (' + misWords.length + ') so\'zlarni qaytarish</button>' +
+          '<button class="btn sec" style="margin-top:10px" id="fc-show-mistakes">' +
+          '<span data-icon="list" data-icon-size="16"></span>Xato qilganlar ro\'yxatini ko\'rish (' + misWords.length + ')</button>' +
+          '<div class="btn-row" style="margin-top:10px">' +
+          '<button class="btn sec" id="fc-dl-device"><span data-icon="download" data-icon-size="16"></span>Qurilmaga (.txt)</button>' +
+          '<button class="btn sec" id="fc-dl-telegram"><span data-icon="message" data-icon-size="16"></span>Telegramga (.txt)</button>' +
+          '</div>'
         : '<p class="muted">Barchasini bildingiz! 🎉</p>') +
-      '<button class="btn ' + (FC.mistakes.length ? 'ghost' : '') + '" style="margin-top:10px" id="fc-finish">Tugatish</button>' +
+      '<button class="btn ' + (misWords.length ? 'ghost' : '') + '" style="margin-top:10px" id="fc-finish">Tugatish</button>' +
       '</div>';
     App.icons(page);
     if (total > 0 && !FC.logged) {
@@ -3910,6 +4314,12 @@
       FC.list = mistakes; FC.idx = 0; FC.good = 0; FC.bad = 0; FC.mistakes = []; FC.logged = false;
       renderFlashPage(page);
     };
+    var showMis = App.el('fc-show-mistakes');
+    if (showMis) showMis.onclick = function () { openFcMistakesSheet(); };
+    var dlDev = App.el('fc-dl-device');
+    if (dlDev) dlDev.onclick = function () { downloadFcMistakesToDevice(); };
+    var dlTg = App.el('fc-dl-telegram');
+    if (dlTg) dlTg.onclick = function () { sendFcMistakesToTelegram(dlTg); };
     App.el('fc-finish').onclick = function () {
       App.go(isMistakeSrc(FC.src) ? 'vocab_mistakes' : 'vocab_practice', { lang: FC.lang, cat: FC.cat });
     };
@@ -3936,9 +4346,6 @@
      keyingi guruhga o'tiladi. */
   var PS = null; // pairing session state
 
-  /* Juftlash algoritmi `assets/js/core/paircore.js` da — YAGONA manba.
-     Ilgari aynan shu kod bu yerda ham, home.js da ham nusxa bo'lib turardi;
-     biri tuzatilib, ikkinchisi eskirib qolish xavfi bor edi. */
   function buildPairGroups(words, lang) {
     return window.PairCore ? PairCore.build(words, lang) : [];
   }
@@ -3987,7 +4394,7 @@
         if (PAIR_STATE.mode === 'swipe' && PS) renderPairPage(page);
         else renderPairSections(page);
       };
-      if (V.lang === lang && V.data[cat]) start(); else loadDict(lang).then(start);
+      withCategory(page, lang, cat, start);
     }
   });
 
@@ -4230,11 +4637,19 @@
     render: function (page, params) {
       var lang = params.lang === 'russian' ? 'russian' : 'english';
       var cat = params.cat;
-      var loaded = V.lang === lang && V.data[cat];
+      var loaded = hasCategory(lang, cat);
 
       if (!loaded) {
         page.innerHTML = '<div class="load-wrap"><div class="spinner"></div></div>';
-        loadDict(lang).then(function () { App.reload(); });
+        var loading = page.querySelector('.load-wrap');
+        loadCategory(lang, cat, loading).then(function (dict) {
+          if (!loading.isConnected) return;
+          if (!dict.unavailable) App.reload();
+          else {
+            loading.innerHTML = '<button type="button" class="btn sec">Lug‘atni qayta yuklash</button>';
+            loading.querySelector('button').onclick = App.reload;
+          }
+        });
         return;
       }
 

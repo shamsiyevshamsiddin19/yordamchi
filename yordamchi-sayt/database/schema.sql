@@ -40,6 +40,14 @@ CREATE TABLE IF NOT EXISTS app_storage (
 
 CREATE INDEX IF NOT EXISTS idx_app_storage_lookup ON app_storage (owner_type, owner_key);
 
+CREATE TABLE IF NOT EXISTS app_storage_edit_versions (
+    owner_type VARCHAR(32) NOT NULL,
+    owner_key VARCHAR(191) NOT NULL,
+    storage_key VARCHAR(191) NOT NULL,
+    edit_stamp BIGINT NOT NULL,
+    PRIMARY KEY (owner_type, owner_key, storage_key)
+);
+
 CREATE TABLE IF NOT EXISTS reja_files (
     id BIGSERIAL PRIMARY KEY,
     owner_type VARCHAR(32) NOT NULL,
@@ -204,6 +212,22 @@ CREATE TABLE IF NOT EXISTS dictionary_words (
 );
 
 ALTER TABLE dictionary_words ADD COLUMN IF NOT EXISTS lang VARCHAR(16) NOT NULL DEFAULT 'russian';
+
+-- Lug'at kartalaridagi ixtiyoriy izohlar. Eski so'zlar va mavjud
+-- izohlar saqlanadi, yangi ustunlar bo'sh qiymat bilan boshlanadi.
+ALTER TABLE dictionary_words
+    ADD COLUMN IF NOT EXISTS note TEXT NOT NULL DEFAULT '',
+    ADD COLUMN IF NOT EXISTS example TEXT NOT NULL DEFAULT '',
+    ADD COLUMN IF NOT EXISTS pair_with TEXT NOT NULL DEFAULT '',
+    ADD COLUMN IF NOT EXISTS meaning_group TEXT NOT NULL DEFAULT '',
+    ADD COLUMN IF NOT EXISTS part_of_speech TEXT NOT NULL DEFAULT '',
+    ADD COLUMN IF NOT EXISTS pronunciation TEXT NOT NULL DEFAULT '',
+    ADD COLUMN IF NOT EXISTS forms TEXT NOT NULL DEFAULT '',
+    ADD COLUMN IF NOT EXISTS formation TEXT NOT NULL DEFAULT '',
+    ADD COLUMN IF NOT EXISTS synonyms TEXT NOT NULL DEFAULT '',
+    ADD COLUMN IF NOT EXISTS antonyms TEXT NOT NULL DEFAULT '',
+    ADD COLUMN IF NOT EXISTS collocations TEXT NOT NULL DEFAULT '',
+    ADD COLUMN IF NOT EXISTS mnemonic TEXT NOT NULL DEFAULT '';
 
 CREATE INDEX IF NOT EXISTS idx_dictionary_words_category_sort ON dictionary_words (lang, category, sort_order);
 
@@ -464,6 +488,12 @@ ALTER TABLE sport_exercises ADD COLUMN IF NOT EXISTS progress_mode VARCHAR(16) N
 
 ALTER TABLE sport_exercises ADD COLUMN IF NOT EXISTS start_date DATE DEFAULT NULL;
 
+-- Sport API soatlarni matn sifatida o'qiydi va ixtiyoriy maydonlar uchun
+-- bo'sh satr yozadi. Ustun bor bo'lsa, undagi vaqt va tur saqlanadi.
+ALTER TABLE sport_exercises
+    ADD COLUMN IF NOT EXISTS start_time TEXT NOT NULL DEFAULT '',
+    ADD COLUMN IF NOT EXISTS end_time TEXT NOT NULL DEFAULT '';
+
 -- Ro'yxatdagi tartib. Ilgari mashqlar faqat `id` bo'yicha chiqardi, ya'ni
 -- yangi qo'shilgani DOIM eng pastga tushardi va tartibni o'zgartirib
 -- bo'lmasdi. Kichik qiymat — yuqorida. Standart 0, shuning uchun mavjud
@@ -508,3 +538,142 @@ CREATE TABLE IF NOT EXISTS idempotency_keys (
 );
 
 CREATE INDEX IF NOT EXISTS idx_idempotency_created ON idempotency_keys (created_at);
+
+-- Rate-limit hisoblagichi (A-03: worker'lar va server restartlaridan mustaqil).
+-- Gunicorn worker'lari orasida xotira bo'linmagani sababli cheklov bazaga chiqarildi.
+CREATE TABLE IF NOT EXISTS rate_limit_hits (
+    id BIGSERIAL PRIMARY KEY,
+    bucket VARCHAR(16) NOT NULL,
+    client_ip VARCHAR(64) NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_rate_limit_hits_lookup
+    ON rate_limit_hits (bucket, client_ip, created_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_rate_limit_hits_created
+    ON rate_limit_hits (created_at);
+
+-- ============================================================================
+-- BAZA CHEKLOVLARI (CHECK CONSTRAINTS) — Konstitutsiya §5 & A-04
+-- ============================================================================
+-- Yaxlitlik kafolati: Manfiy va noto'g'ri qiymatlar baza darajasida taqiqlanadi.
+-- DO $$ ... EXCEPTION WHEN duplicate_object THEN NULL; END $$; bloki orqali
+-- o'ralgan, shuning uchun schema init har qayta ishga tushganda idempotent ishlaydi.
+
+-- 1. activity_log: davomiylik va miqdor manfiy bo'lishi mumkin emas
+DO $$ BEGIN
+    ALTER TABLE activity_log ADD CONSTRAINT chk_activity_duration
+        CHECK (duration_seconds IS NULL OR duration_seconds >= 0);
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+
+DO $$ BEGIN
+    ALTER TABLE activity_log ADD CONSTRAINT chk_activity_amount
+        CHECK (amount IS NULL OR amount >= 0);
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+
+-- 2. quiz_progress: yechilganlik faqat 0 yoki 1 bo'lishi mumkin; xatolar soni manfiy bo'lmasin
+DO $$ BEGIN
+    ALTER TABLE quiz_progress ADD CONSTRAINT chk_quiz_progress_is_solved
+        CHECK (is_solved IN (0, 1));
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+
+DO $$ BEGIN
+    ALTER TABLE quiz_progress ADD CONSTRAINT chk_quiz_progress_wrong_count
+        CHECK (wrong_count >= 0);
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+
+-- 3. quiz_questions: tartib raqami manfiy bo'lmasligi kerak
+DO $$ BEGIN
+    ALTER TABLE quiz_questions ADD CONSTRAINT chk_quiz_questions_sort_order
+        CHECK (sort_order >= 0);
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+
+-- 4. quiz_results: test natijalari hisoblagichlari manfiy bo'lmasligi va foiz 0..100 oralig'ida bo'lishi
+DO $$ BEGIN
+    ALTER TABLE quiz_results ADD CONSTRAINT chk_quiz_results_counts
+        CHECK (total >= 0 AND correct >= 0 AND wrong >= 0 AND percent >= 0 AND percent <= 100);
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+
+-- 5. sport_exercises: og'irlik, oshish qadami, set va takrorlar manfiy bo'lmasligi; is_deleted 0 yoki 1
+DO $$ BEGIN
+    ALTER TABLE sport_exercises ADD CONSTRAINT chk_sport_exercises_non_negative
+        CHECK (weight >= 0 AND increase_amount >= 0 AND set_count >= 0 AND rep_count >= 0 AND is_deleted IN (0, 1));
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+
+-- 6. goals: bajarilganlik holati faqat 0 yoki 1; maqsad hajmi faqat belgilangan turlar
+DO $$ BEGIN
+    ALTER TABLE goals ADD CONSTRAINT chk_goals_completed
+        CHECK (completed IN (0, 1));
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+
+DO $$ BEGIN
+    ALTER TABLE goals ADD CONSTRAINT chk_goals_size
+        CHECK (size IN ('kichik', 'orta', 'katta'));
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+
+-- 7. history: sana maydonlari to'g'ri oraliqda va vazifalar soni manfiy bo'lmasligi
+DO $$ BEGIN
+    ALTER TABLE history ADD CONSTRAINT chk_history_dates_and_counts
+        CHECK (year >= 2020 AND year <= 2100 AND month >= 1 AND month <= 12 AND day >= 1 AND day <= 31 AND total_tasks >= 0 AND completed_tasks >= 0);
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+
+-- 8. dictionary_mistake_snapshots: so'zlar soni manfiy bo'lmasligi
+DO $$ BEGIN
+    ALTER TABLE dictionary_mistake_snapshots ADD CONSTRAINT chk_dict_snap_word_count
+        CHECK (word_count >= 0);
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+
+-- 9. quiz_wrong_snapshots: savollar soni manfiy bo'lmasligi
+DO $$ BEGIN
+    ALTER TABLE quiz_wrong_snapshots ADD CONSTRAINT chk_quiz_wrong_snap_question_count
+        CHECK (question_count >= 0);
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+
+-- ============================================================================
+-- APPEND-ONLY AUDIT JURNALI HIMOYASI — Konstitutsiya §4 & A-05
+-- ============================================================================
+-- activity_log audit jadvalidan hard DELETE qilishni taqiqlovchi trigger.
+-- Barcha bekor qilishlar qarama-qarshi yozuv (compensating / undo) orqali kiritiladi.
+CREATE OR REPLACE FUNCTION prevent_activity_log_delete()
+RETURNS TRIGGER AS $$
+BEGIN
+    RAISE EXCEPTION 'activity_log jadvalidan yozuvlarni o''chirish taqiqlangan! Compensating entry (undo) ishlating.';
+END;
+$$ LANGUAGE plpgsql;
+
+DO $$ BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_trigger
+        WHERE tgrelid = 'activity_log'::regclass AND tgname = 'trg_prevent_activity_log_delete'
+    ) THEN
+        CREATE TRIGGER trg_prevent_activity_log_delete
+        BEFORE DELETE ON activity_log
+        FOR EACH ROW
+        EXECUTE FUNCTION prevent_activity_log_delete();
+    END IF;
+END $$;
+
+-- ============================================================================
+-- MOBIL VA KOMPYUTER ILOVALARI UCHUN QURILMA TOKENLARI (App Sessions)
+-- ============================================================================
+-- WebView/Desktop ilovalari egasining 12 belgilik kodi bilan kirgandan keyin
+-- doimiy va xavfsiz sinxronizatsiya uchun SHA-256 xeshlangan token oladi.
+CREATE TABLE IF NOT EXISTS app_tokens (
+    id BIGSERIAL PRIMARY KEY,
+    token_hash CHAR(64) NOT NULL,
+    owner_email VARCHAR(191) NOT NULL,
+    device_name VARCHAR(128) NOT NULL DEFAULT '',
+    platform VARCHAR(32) NOT NULL DEFAULT 'other',
+    app_version VARCHAR(32) NOT NULL DEFAULT '',
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    last_used_at TIMESTAMP DEFAULT NULL,
+    revoked_at TIMESTAMP DEFAULT NULL,
+    CONSTRAINT uq_app_tokens_hash UNIQUE (token_hash),
+    CONSTRAINT chk_app_tokens_platform
+        CHECK (platform IN ('android', 'ios', 'linux', 'windows', 'macos', 'web', 'desktop', 'other'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_app_tokens_owner ON app_tokens (owner_email, revoked_at);
+
+

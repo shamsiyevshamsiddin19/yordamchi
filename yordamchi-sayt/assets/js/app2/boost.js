@@ -28,7 +28,21 @@
   });
 
   function call(action, payload) {
-    return App.call('boost_' + action, payload || {});
+    return App.call('boost_' + action, payload || {}).then(function (j) {
+      if (action === 'list' && j && j.ok) {
+        try { localStorage.setItem('boost_plans_cache_v1', JSON.stringify(j)); } catch (_) {}
+        if (window.Notify && Notify.syncAllReminders) Notify.syncAllReminders();
+      } else if ((action === 'save' || action === 'delete' || action === 'toggle_task') && j && j.ok) {
+        App.call('boost_list', {}).then(function (lj) {
+          if (lj && lj.ok) {
+            B.data = lj;
+            try { localStorage.setItem('boost_plans_cache_v1', JSON.stringify(lj)); } catch (_) {}
+            if (window.Notify && Notify.syncAllReminders) Notify.syncAllReminders();
+          }
+        }).catch(function () {});
+      }
+      return j;
+    });
   }
 
   function topbar(title, back, params, rightHtml) {
@@ -94,23 +108,9 @@
   App.view('boost', {
     nav: 'boost',
     render: function (page) {
-      page.innerHTML = topbar('Boostday', null, null,
+      page.innerHTML = topbar('Boostday', 'kun', null,
         '<button class="icon-btn ghost" data-act="go" data-arg=\'' + App.arg({ v: 'boost_stats' }) + '\' style="margin-left:auto" aria-label="Statistika"><span data-icon="clock" data-icon-size="18"></span></button>' +
         '<button class="icon-btn ghost" data-act="boostChannels" aria-label="Kanallar"><span data-icon="settings" data-icon-size="18"></span></button>') +
-
-        /* Bugungi barcha ishlar — Boostday vazifalari + Sport mashqlari BITTA
-           ro'yxatda (band 5.1), lekin ro'yxat sahifa boshini bosib
-           ketmasin deb TUGMA orqasida (sheet ichida) turadi. */
-        '<button class="list-row" data-act="boostTodaySheet" style="margin-bottom:8px">' +
-        '<span class="li-ic" style="background:var(--accent-soft);color:var(--accent)"><span data-icon="check" data-icon-size="15"></span></span>' +
-        '<div class="li-main"><div class="li-title">Bugungi ishlar</div>' +
-        '<div class="li-sub" id="bo-today-sub">Yuklanmoqda...</div></div>' +
-        '<span class="li-chev" data-icon="arrowLeft" data-icon-size="16" style="transform:rotate(180deg)"></span></button>' +
-        '<button class="list-row" data-act="boostAllSheet" style="margin-bottom:10px">' +
-        '<span class="li-ic" style="background:var(--card-2);color:var(--hint)"><span data-icon="list" data-icon-size="15"></span></span>' +
-        '<div class="li-main"><div class="li-title">Barcha vazifalar</div>' +
-        '<div class="li-sub">Tizimdagi barcha reja va mashqlar</div></div>' +
-        '<span class="li-chev" data-icon="arrowLeft" data-icon-size="16" style="transform:rotate(180deg)"></span></button>' +
 
         /* Stat kartochkalar */
         '<div id="bo-stats"></div>' +
@@ -726,13 +726,18 @@
         '<div class="s"><div class="n">' + pct + '%</div><div class="l">Natija</div></div></div>' +
         '<div class="bar" style="margin:0 1px 14px"><i style="width:' + pct + '%"></i></div>' : '') +
 
-      '<div class="list-row"><span class="li-ic" data-icon="clock" data-icon-size="15"></span>' +
-      '<div class="li-main"><div class="li-title">Vaqt</div><div class="li-sub" style="display:flex;gap:6px;margin-top:4px">' +
-      '<input type="time" class="input bo-field" data-f="time" value="' + App.esc(p.time || '') + '" style="padding:4px 8px;font-size:13px;width:110px">' +
-      (p.plan_type === 'daily_todo' ? '<select class="input bo-field" data-f="week_mode" style="padding:4px 8px;font-size:13px;width:120px"><option value="everyday"'+(p.week_mode==='everyday'?' selected':'')+'>Har kuni</option><option value="odd"'+(p.week_mode==='odd'?' selected':'')+'>Toq kunlar</option><option value="even"'+(p.week_mode==='even'?' selected':'')+'>Juft kunlar</option></select>' : '') +
-      '</div></div></div>' +
-      (p.date !== undefined && (p.plan_type === 'todo' || p.plan_type === 'super_todo' || p.plan_type === 'reminder') ? '<div class="list-row"><span class="li-ic" data-icon="calendar" data-icon-size="15"></span>' +
-        '<div class="li-main"><div class="li-title">Sana</div><div class="li-sub" style="margin-top:4px"><input type="date" class="input bo-field" data-f="date" value="' + App.esc(p.date) + '" style="padding:4px 8px;font-size:13px;width:150px"></div></div></div>' : '') +
+      ((p.date !== undefined && (p.plan_type === 'todo' || p.plan_type === 'super_todo' || p.plan_type === 'reminder'))
+        ? '<div class="list-row" style="display:flex;gap:10px;align-items:center">' +
+          '<div style="flex:1;min-width:0"><div class="li-title" style="font-size:12px;color:var(--hint);margin-bottom:4px;display:flex;align-items:center;gap:5px"><span data-icon="clock" data-icon-size="13"></span>Vaqt</div>' +
+          '<input type="time" class="input bo-field" data-f="time" value="' + App.esc(p.time || '') + '" style="padding:5px 8px;font-size:12.5px;width:100%;min-height:34px"></div>' +
+          '<div style="flex:1.25;min-width:0"><div class="li-title" style="font-size:12px;color:var(--hint);margin-bottom:4px;display:flex;align-items:center;gap:5px"><span data-icon="calendar" data-icon-size="13"></span>Sana</div>' +
+          '<input type="date" class="input bo-field" data-f="date" value="' + App.esc(p.date) + '" style="padding:5px 8px;font-size:12.5px;width:100%;min-height:34px"></div>' +
+          '</div>'
+        : '<div class="list-row"><span class="li-ic" data-icon="clock" data-icon-size="15"></span>' +
+          '<div class="li-main"><div class="li-title">Vaqt</div><div class="li-sub" style="display:flex;gap:6px;margin-top:4px">' +
+          '<input type="time" class="input bo-field" data-f="time" value="' + App.esc(p.time || '') + '" style="padding:4px 8px;font-size:13px;width:110px">' +
+          (p.plan_type === 'daily_todo' ? '<select class="input bo-field" data-f="week_mode" style="padding:4px 8px;font-size:13px;width:120px"><option value="everyday"'+(p.week_mode==='everyday'?' selected':'')+'>Har kuni</option><option value="odd"'+(p.week_mode==='odd'?' selected':'')+'>Toq kunlar</option><option value="even"'+(p.week_mode==='even'?' selected':'')+'>Juft kunlar</option></select>' : '') +
+          '</div></div></div>') +
       (p.start_date !== undefined && p.plan_type === 'challenge' ? '<div class="list-row"><span class="li-ic" data-icon="calendar" data-icon-size="15"></span>' +
         '<div class="li-main"><div class="li-title">Muddat</div><div class="li-sub" style="display:flex;gap:6px;margin-top:4px"><input type="date" class="input bo-field" data-f="start_date" value="' + App.esc(p.start_date) + '" style="padding:4px 8px;font-size:13px;flex:1"><input type="date" class="input bo-field" data-f="end_date" value="' + App.esc(p.end_date || '') + '" style="padding:4px 8px;font-size:13px;flex:1"></div></div></div>' : '') +
 
@@ -1129,9 +1134,10 @@
           return '<option value="' + k + '">' + TYPES[k].e + ' ' + TYPES[k].n + '</option>';
         }).join('') + '</select></label>' +
         '<p class="muted" id="bn-desc" style="font-size:12.5px;margin:-6px 1px 12px"></p>' +
-        '<label class="field"><span>Kanal</span><select class="input" id="bn-ch">' +
-        chans.map(function (c) {
-          return '<option value="' + App.esc(c.channel_id) + '">' + App.esc(c.channel_name) + '</option>';
+        '<label class="field"><span>Qayerga yuborilsin</span><select class="input" id="bn-ch">' +
+        chans.map(function (c, idx) {
+          var lbl = c.channel_name + (c.is_self_chat ? ' (Standart)' : '');
+          return '<option value="' + App.esc(c.channel_id) + '"' + (idx === 0 ? ' selected' : '') + '>' + App.esc(lbl) + '</option>';
         }).join('') + '</select></label>' +
         '<label class="field"><span>Vaqt (soat:daqiqa)</span><input class="input" type="time" id="bn-time" value="07:00"></label>' +
         '<label class="field" id="bn-date-w"><span>Sana</span><input class="input" type="date" id="bn-date"></label>' +
@@ -1414,26 +1420,27 @@
     call('channels').then(function (j) {
       var chans = j.channels || [];
       var html =
-        '<p class="muted" style="font-size:12.5px;margin:0 0 12px">Bot xabarlarni shu kanal/guruhlarga yuboradi. Bot kanalda admin bo\'lishi shart. Mavzu belgilansa — o\'sha mavzudagi bo\'limdan (masalan Sport) "Yuborish" bosilganda shu kanal avtomatik ishlatiladi. Bitta kanalga bir nechta mavzu belgilash mumkin.</p>' +
+        '<p class="muted" style="font-size:12.5px;margin:0 0 12px">Standart holatda xabarlar <b>Boostday bot (Shaxsiy chat)</b> ga boradi. Xohlasangiz Telegram kanal ulab, rejalar o\'sha kanalga yuboriladigan qilishingiz ham mumkin (kanal uchun bot admin bo\'lishi kerak).</p>' +
         (chans.length
           ? chans.map(function (c) {
               var topics = topicsOf(c);
+              var selfBadge = c.is_self_chat ? ' <span style="font-size:11px;padding:1px 6px;border-radius:999px;background:var(--accent-soft);color:var(--accent);font-weight:600">Standart</span>' : '';
               return '<div class="list-row" style="align-items:flex-start"><span class="li-ic" data-icon="message" data-icon-size="15"></span>' +
-                '<div class="li-main"><div class="li-title">' + App.esc(c.channel_name) + '</div>' +
-                '<div class="li-sub">' + App.esc(c.channel_id) + '</div>' +
+                '<div class="li-main"><div class="li-title">' + App.esc(c.channel_name) + selfBadge + '</div>' +
+                '<div class="li-sub">' + App.esc(c.is_self_chat ? 'Shaxsiy bot chati' : c.channel_id) + '</div>' +
                 '<div class="flex" style="gap:5px;flex-wrap:wrap;margin-top:7px">' +
                 TOPICS.map(function (t) {
                   var on = topics.indexOf(t[0]) >= 0;
                   return '<button class="chip-btn bo-chtopic' + (on ? ' active' : '') + '" data-id="' + c.id + '" data-t="' + t[0] + '">' + t[1] + '</button>';
                 }).join('') + '</div></div>' +
-                '<button class="icon-btn ghost bo-chdel" data-id="' + c.id + '" style="width:30px;height:30px">' +
-                '<span data-icon="trash" data-icon-size="14"></span></button></div>';
+                (c.is_self_chat ? '' : '<button class="icon-btn ghost bo-chdel" data-id="' + c.id + '" style="width:30px;height:30px">' +
+                '<span data-icon="trash" data-icon-size="14"></span></button>') + '</div>';
             }).join('')
           : '<p class="muted" style="font-size:13px;margin:2px 1px 10px">Kanal ulanmagan.</p>') +
-        '<label class="field" style="margin-top:12px"><span>Yangi kanal (@username yoki ID)</span>' +
+        '<label class="field" style="margin-top:12px"><span>Qo\'shimcha kanal ulash (@username yoki ID)</span>' +
         '<input class="input" id="bo-newch" placeholder="@mychannel"></label>' +
         '<button class="btn" id="bo-chadd">Ulash</button>';
-      var sh = App.sheet(html, { title: 'Kanallar' });
+      var sh = App.sheet(html, { title: 'Manzillar va kanallar' });
       App.icons(sh);
 
       sh.querySelectorAll('.bo-chdel').forEach(function (b) {
@@ -1791,15 +1798,13 @@
       return found;
     },
 
-    /* Bugungi ishlarni GURUHLAR bo'yicha yig'adi (bosh sahifadagi vidjet uchun).
+    /* Bugungi ishlarni GURUHLAR bo'yicha yig'adi (profil uchun).
        Guruh — botda kiritilgan bo'lim nomi (`task_groups[].name`). Rejada
        bo'lim ochilmagan bo'lsa, rejaning o'zi bitta guruh sifatida olinadi
        (nomi: preview yoki kanal nomi yoki reja turi).
        Qaytaradi: [{ name, total, done, color }]. */
     dayGroups: function (dateStr, dow) {
       var d = B.data || {}, map = {}, order = [];
-      /* `items` — kompyuterda bo'sh joyni to'ldirib, vazifa nomlarini
-         ko'rsatish uchun (home.js kengaytirilgan vidjeti). */
       function add(gname, color, done, text) {
         if (!map[gname]) { map[gname] = { name: gname, total: 0, done: 0, color: color, items: [] }; order.push(gname); }
         map[gname].total++;
@@ -1829,6 +1834,12 @@
     /* Vazifani MA'LUM holatga keltiradi (Sport tomonidan chaqiriladi).
        Allaqachon shu holatda bo'lsa hech narsa qilmaydi — `toggle_task`
        almashtiruvchi bo'lgani uchun ikki tomon toggle qilsa holat buzilardi. */
+    listChannels: function () {
+      return call('channels').then(function (j) {
+        B.channels = j.channels || [];
+        return B.channels;
+      }).catch(function () { return B.channels || []; });
+    },
     setTaskDone: function (text, want) {
       /* MUHIM: avval ma'lumot YUKLANGANIGA ishonch hosil qilamiz.
          `findTaskByName` `B.data` ga tayanadi; ilova to'g'ridan-to'g'ri
@@ -1863,9 +1874,13 @@
       var planType = date ? 'todo' : 'daily_todo';
       return call('channels').then(function (j) {
         var chans = j.channels || [];
-        var chan = chans.find(function (c) { return topicsOf(c).indexOf(topic) >= 0; });
+        var chan = opts.channelId
+          ? chans.find(function (c) { return String(c.channel_id) === String(opts.channelId); })
+          : null;
+        if (!chan) chan = chans.find(function (c) { return topicsOf(c).indexOf(topic) >= 0; });
+        if (!chan) chan = chans.find(function (c) { return c.is_self_chat; }) || chans[0];
         if (!chan) {
-          return Promise.reject(new Error(topicLabel(topic) + ' uchun kanal tayinlanmagan. Avval Boostday > Kanallar\'da tayinlang.'));
+          return Promise.reject(new Error('Yuborish manzili topilmadi. Avval Boostday botga /start bosing.'));
         }
         return call('list').then(function (list) {
           var pool = date
@@ -1929,13 +1944,13 @@
       var mode = opts.mode === 'merge' ? 'merge' : 'replace';
       return call('channels').then(function (j) {
         var chans = j.channels || [];
-        var chan = chans.find(function (c) { return topicsOf(c).indexOf(topic) >= 0; });
-        /* Mavzu hech qaysi kanalga tayinlanmagan bo'lsa-yu, kanal BITTA
-           bo'lsa — o'shanga yozamiz. Tanlash noaniqligi yo'q, foydalanuvchini
-           faqat mavzu tayinlash uchun to'xtatib qo'yish ortiqcha. */
-        if (!chan && chans.length === 1) chan = chans[0];
+        var chan = opts.channelId
+          ? chans.find(function (c) { return String(c.channel_id) === String(opts.channelId); })
+          : null;
+        if (!chan) chan = chans.find(function (c) { return topicsOf(c).indexOf(topic) >= 0; });
+        if (!chan) chan = chans.find(function (c) { return c.is_self_chat; }) || chans[0];
         if (!chan) {
-          return Promise.reject(new Error(topicLabel(topic) + ' uchun kanal tayinlanmagan. Avval Boostday > Kanallar\'da tayinlang.'));
+          return Promise.reject(new Error('Yuborish manzili topilmadi. Avval Boostday botga /start bosing.'));
         }
         return call('list').then(function (list) {
           var existing = (list.todos || []).find(function (p) {

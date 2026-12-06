@@ -1,0 +1,7 @@
+.lexicon-8000 .lexicon-8000-mark {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: -.02em;
+}

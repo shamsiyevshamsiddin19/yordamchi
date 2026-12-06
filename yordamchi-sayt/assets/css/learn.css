@@ -367,13 +367,12 @@ body.lm-noscroll .lm-pull{ display:none; }
   .page{ max-width:720px; padding-top:24px; }
   .stat-grid{ grid-template-columns:repeat(4,1fr); }
   .tiles{ grid-template-columns:repeat(4,1fr); }
-  .sp-grid{ grid-template-columns:repeat(3,1fr); }
   .lm-r-card{ padding:30px; }
 }
 
 /* --- 6.4 Planshet gorizontal / kichik noutbuk (920–1279px) --- */
 @media (min-width:920px) and (max-width:1279px){
-  .page{ padding:28px 30px; max-width:100%; }
+  .page{ padding:28px 30px; }
   :root{ --sidebar-w:232px; }
   .side{ padding:14px 10px; }
 }
@@ -381,18 +380,17 @@ body.lm-noscroll .lm-pull{ display:none; }
 /* --- 6.5 Keng monitor (≥ 1440px) --- */
 @media (min-width:1440px){
   :root{ --sidebar-w:288px; }
-  .page{ max-width:1360px; padding:40px 56px; }
+  .page{ padding:40px 56px; }
   .dash{ grid-template-columns:minmax(0,760px) 400px; gap:56px; }
   .dash-main{ max-width:760px; }
 }
 
-/* --- 6.6 Juda keng monitor (≥ 1920px) — kontent markazga tortiladi --- */
+/* --- 6.6 Juda keng monitor (≥ 1920px) --- */
 @media (min-width:1920px){
   :root{ --sidebar-w:312px; }
-  .page{ max-width:1560px; padding:48px 72px; }
+  .page{ padding:48px 72px; }
   .tiles{ grid-template-columns:repeat(6,1fr); }
   .stat-grid{ grid-template-columns:repeat(4,1fr); }
-  .sp-grid{ grid-template-columns:repeat(5,1fr); }
 }
 
 /* --- 6.7 Yotiq holatdagi past ekran (telefon gorizontal) ---
@@ -523,7 +521,7 @@ body.lm-noscroll .lm-pull{ display:none; }
 .vr-speak-btn:active{
   transform:scale(0.88);
   background:var(--accent);
-  color:#fff;
+  color:var(--accent-ink);
 }
 
 .vr-trans{
@@ -673,6 +671,137 @@ body.lm-noscroll .lm-pull{ display:none; }
   letter-spacing:0.02em;
   vertical-align:middle;
   box-shadow:0 2px 8px rgba(16, 185, 129, 0.4);
+}
+
+/* Словарь 5000 kartasi — porlamaydigan, bosiq, toza va olijanob qahrabo/oltin dizayn */
+.chat-item-slovar{
+  position:relative;
+  margin-bottom:12px;
+  border-radius:16px;
+  background:rgba(245, 158, 11, 0.05);
+  border:1.2px solid rgba(245, 158, 11, 0.28);
+  box-shadow:none !important;
+  overflow:hidden;
+  transition:border-color .2s ease, background .2s ease;
+}
+
+.chat-item-slovar:hover{
+  background:rgba(245, 158, 11, 0.09);
+  border-color:rgba(245, 158, 11, 0.5);
+  box-shadow:none !important;
+  transform:none !important;
+}
+
+.tag-slovar{
+  display:inline-flex;
+  align-items:center;
+  font-size:11px;
+  font-weight:700;
+  padding:2px 8px;
+  border-radius:6px;
+  background:rgba(245, 158, 11, 0.16);
+  color:#fbbf24;
+  border:1px solid rgba(245, 158, 11, 0.3);
+  margin-left:6px;
+  letter-spacing:0.02em;
+  vertical-align:middle;
+  box-shadow:none !important;
+}
+
+/* Словарь 5000 ichidagi asosiy 4 ta turkum kartalari (Ot, Sifat, Fe'l, Ravish) */
+.chat-item-pos{
+  position:relative;
+  margin-bottom:10px;
+  border-radius:14px;
+  transition:all .2s ease;
+}
+
+/* Ot (Существительные) — Moviy */
+.chat-item-noun{
+  background:rgba(14, 165, 233, 0.07);
+  border:1px solid rgba(14, 165, 233, 0.3);
+}
+.chat-item-noun:hover{
+  background:rgba(14, 165, 233, 0.13);
+  border-color:rgba(14, 165, 233, 0.55);
+}
+.tag-pos-noun{
+  display:inline-flex;
+  align-items:center;
+  font-size:11px;
+  font-weight:700;
+  padding:2px 7px;
+  border-radius:6px;
+  background:rgba(14, 165, 233, 0.15);
+  color:#38bdf8;
+  border:1px solid rgba(14, 165, 233, 0.3);
+  margin-left:6px;
+}
+
+/* Sifat (Прилагательные) — Binafsha */
+.chat-item-adj{
+  background:rgba(168, 85, 247, 0.07);
+  border:1px solid rgba(168, 85, 247, 0.3);
+}
+.chat-item-adj:hover{
+  background:rgba(168, 85, 247, 0.13);
+  border-color:rgba(168, 85, 247, 0.55);
+}
+.tag-pos-adj{
+  display:inline-flex;
+  align-items:center;
+  font-size:11px;
+  font-weight:700;
+  padding:2px 7px;
+  border-radius:6px;
+  background:rgba(168, 85, 247, 0.15);
+  color:#c084fc;
+  border:1px solid rgba(168, 85, 247, 0.3);
+  margin-left:6px;
+}
+
+/* Fe'l (Глаголы) — Zumrad / Yashil */
+.chat-item-verb{
+  background:rgba(16, 185, 129, 0.07);
+  border:1px solid rgba(16, 185, 129, 0.3);
+}
+.chat-item-verb:hover{
+  background:rgba(16, 185, 129, 0.13);
+  border-color:rgba(16, 185, 129, 0.55);
+}
+.tag-pos-verb{
+  display:inline-flex;
+  align-items:center;
+  font-size:11px;
+  font-weight:700;
+  padding:2px 7px;
+  border-radius:6px;
+  background:rgba(16, 185, 129, 0.15);
+  color:#34d399;
+  border:1px solid rgba(16, 185, 129, 0.3);
+  margin-left:6px;
+}
+
+/* Ravish (Наречия) — Qahrabo / To'q sariq */
+.chat-item-adv{
+  background:rgba(245, 158, 11, 0.07);
+  border:1px solid rgba(245, 158, 11, 0.3);
+}
+.chat-item-adv:hover{
+  background:rgba(245, 158, 11, 0.13);
+  border-color:rgba(245, 158, 11, 0.55);
+}
+.tag-pos-adv{
+  display:inline-flex;
+  align-items:center;
+  font-size:11px;
+  font-weight:700;
+  padding:2px 7px;
+  border-radius:6px;
+  background:rgba(245, 158, 11, 0.15);
+  color:#fbbf24;
+  border:1px solid rgba(245, 158, 11, 0.3);
+  margin-left:6px;
 }
 
 /* Instagram Reels Button in practice */

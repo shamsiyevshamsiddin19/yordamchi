@@ -7,8 +7,8 @@
  *   - kunlik Boostday xabariga ham BOT qo'shadi
  * Shu sabab ro'yxat bitta joyda — sayt va bot hech qachon ajralib qolmaydi.
  *
- * Bosh sahifadagi "Kunlik statistika" panelining CHAP YUQORI burchagida
- * kichik halqa turadi (home.js chizadi, `Habits.ringHtml()` beradi) —
+ * Profildagi "Kunlik statistika" panelining CHAP YUQORI burchagida
+ * kichik halqa turadi (`Habits.ringHtml()`) —
  * bosilsa shu bo'lim ochiladi.
  */
 (function () {
@@ -16,8 +16,17 @@
 
   var H = { items: null, modes: null, loading: null };
 
+  function cacheHabits(items) {
+    if (!Array.isArray(items)) return;
+    try { localStorage.setItem('habits_cache_v1', JSON.stringify(items)); } catch (_) {}
+    if (window.Notify && Notify.syncAllReminders) Notify.syncAllReminders();
+  }
+
   function call(action, payload) {
-    return App.call('boost_' + action, payload || {});
+    return App.call('boost_' + action, payload || {}).then(function (j) {
+      if (j && Array.isArray(j.habits)) cacheHabits(j.habits);
+      return j;
+    });
   }
 
   function load(force) {
@@ -46,7 +55,7 @@
     return { done: done, total: t.length, pct: t.length ? Math.round((done / t.length) * 100) : 0 };
   }
 
-  /* ---------- Bosh sahifadagi kichik halqa ---------- */
+  /* ---------- Profildagi kichik halqa ---------- */
   function ringHtml(st) {
     var size = 54, stroke = 9;                    // 100 birlikli viewBox
     var r = (100 - stroke) / 2, c = 2 * Math.PI * r;
@@ -75,10 +84,11 @@
 
   App.view('habits', {
     nav: 'home',
-    render: function (page) {
+    render: function (page, params) {
+      var back = 'kun';
       page.innerHTML =
         '<div class="topbar" style="margin:-16px -15px 12px">' +
-        '<button class="icon-btn ghost" data-act="go" data-arg=\'{"v":"home"}\'>' +
+        '<button class="icon-btn ghost" data-act="go" data-arg=\'' + App.arg({ v: back }) + '\'>' +
         '<span data-icon="arrowLeft" data-icon-size="20"></span></button>' +
         '<h1>Kunlik odatlar</h1>' +
         '<button class="icon-btn ghost" data-act="hbNew" aria-label="Qo\'shish">' +
@@ -106,8 +116,7 @@
         '<div class="hb-top">' +
         '<div class="hb-top-n"><b>' + st.done + ' / ' + st.total + '</b><span>bugun bajarildi</span></div>' +
         '<div class="hb-bar"><i style="width:' + st.pct + '%"></i></div>' +
-        '</div>' +
-        '<div id="hb-push"></div>';
+        '</div>';
 
       /* Ma'lum rejimlarga TUSHMAGAN odatlar ham chiqishi kerak.
          Ilgari ro'yxat faqat beshta rejim bo'yicha aylanardi: `week_mode`
@@ -143,7 +152,6 @@
 
       box.innerHTML = html;
       App.icons(box);
-      paintPush();
     }).catch(function (e) {
       var box = App.el('hb-body'); if (!box) return;
       box.innerHTML = App.empty({ icon: 'alert', title: 'Yuklanmadi', text: e.message });
@@ -151,39 +159,8 @@
     });
   }
 
-  /* Telefon bildirishnomasi holati — Kunlik odatlar sahifasining tepasida.
-     Yoqilmagan bo'lsa eslatmalar Telegram orqali keladi (zaxira yo'l),
-     shuning uchun holatni ochiq ko'rsatib turamiz. */
-  function paintPush() {
-    var box = App.el('hb-push'); if (!box || !window.Push) return;
-    if (!Push.supported()) {
-      box.innerHTML = '<div class="hb-push warn">Bu brauzer telefon bildirishnomasini qo\'llamaydi. ' +
-        'Eslatmalar Telegram orqali keladi.</div>';
-      return;
-    }
-    if (Push.state() === 'denied') {
-      box.innerHTML = '<div class="hb-push warn">Bildirishnoma <b>bloklangan</b>. ' +
-        'Brauzer sozlamalaridan shu sayt uchun ruxsat bering, keyin qayta yoqing.</div>';
-      return;
-    }
-    Push.currentSub().then(function (sub) {
-      var b = App.el('hb-push'); if (!b) return;
-      if (sub && Push.state() === 'granted') {
-        b.innerHTML = '<div class="hb-push on">' +
-          '<span data-icon="bell" data-icon-size="15"></span>' +
-          '<div>Telefon bildirishnomasi <b>yoqilgan</b></div>' +
-          '<button class="chip-btn" data-act="pushTest">Sinash</button>' +
-          '<button class="chip-btn" data-act="pushDisable">O\'chirish</button></div>';
-      } else {
-        b.innerHTML = '<div class="hb-push">' +
-          '<span data-icon="bell" data-icon-size="15"></span>' +
-          '<div>Eslatmalar telefonga bildirishnoma bo\'lib kelsin</div>' +
-          '<button class="chip-btn active" data-act="pushEnable">Yoqish</button></div>';
-      }
-      App.icons(b);
-    }).catch(function () {});
-  }
-  window.PushUI = { repaint: paintPush };
+  /* Bildirishnoma sozlamalari faqat Sozlamalar bo'limida boshqariladi. */
+  window.PushUI = { repaint: function () {} };
 
   function remindText(remind) {
     var parts = String(remind || '').split(',').filter(Boolean);
@@ -274,6 +251,10 @@
       if (window.Home && Home.refreshHabits) Home.refreshHabits();
     }).catch(function (e) { App.toast('⚠️ ' + e.message); });
   };
+
+  if (typeof window !== 'undefined' && typeof document !== 'undefined') {
+    setTimeout(function () { load(false).catch(function () {}); }, 2200);
+  }
 
   window.Habits = {
     load: load, stat: stat, ringHtml: ringHtml,
