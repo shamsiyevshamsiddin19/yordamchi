@@ -4,7 +4,7 @@
 (function () {
   'use strict';
 
-  var views = {};        // name -> { title, icon, render(page, params) }
+  var views = { home: {} }; // name -> { title, icon, render(page, params) }
   var current = null;
   var pageEl = null;
 
@@ -18,6 +18,7 @@
        URL query-ga yoziladi (chuqur link + sahifa yangilash uchun). */
     go: function (name, params, opts) {
       opts = opts || {};
+      name = String(name || 'home').replace(/^\/+|\/+$/g, '') || 'home';
       if (window.Auth && typeof Auth.isAllowed === 'function' && !Auth.isAllowed(name)) {
         App.toast("Bu bo'limga ruxsat berilmagan");
         name = 'home';
@@ -43,11 +44,12 @@
         history.pushState({ view: name, params: params }, '', hash);
       }
       App._renderChrome(name, v);
+      if (!pageEl) return;
       pageEl.scrollTop = 0;
       window.scrollTo(0, 0);
       pageEl.innerHTML = '';
       try {
-        v.render(pageEl, params || {});
+        if (v.render) v.render(pageEl, params);
       } catch (e) {
         console.error('View render error', name, e);
         pageEl.innerHTML = '<div class="empty"><b>Xatolik</b><span>' + App.esc(e.message) + '</span></div>';
@@ -82,8 +84,14 @@
     ],
 
     _renderChrome: function (name, v) {
+      v = v || views[name] || {};
+      var navView = v.nav || name;
+      var groupedView = window.NavConfig && NavConfig.daySections().some(function (item) {
+        return item.v === navView || item.v === name;
+      });
       document.querySelectorAll('[data-nav]').forEach(function (a) {
-        a.classList.toggle('active', a.getAttribute('data-nav') === (v.nav || name));
+        var activeView = groupedView && a.classList.contains('side-link') ? 'kun' : navView;
+        a.classList.toggle('active', a.getAttribute('data-nav') === activeView);
       });
       /* `nav-off` bir vaqtning o'zida panelni yashiradi VA `--nav-h` ni
          nolga tushiradi — aks holda pastdagi pleyer va sahifa to'ldirmasi
@@ -118,6 +126,7 @@
          Bu yerda HAR CHAQIRUVGA yangi kalit beriladi; oflayn navbatdagi
          qayta yuborish esa element bilan saqlangan O'SHA kalitni qaytaradi. */
       var _isReadAction = (window.READ_ACTIONS || []).indexOf(action) >= 0;
+      var isOnlineOnly = (window.ONLINE_ONLY_WRITE_ACTIONS || []).indexOf(action) >= 0;
       var _idemKey = '';
       if (init.method === 'POST' && !_isReadAction) {
         _idemKey = App._uuid();
@@ -140,15 +149,18 @@
       var clear = function () { if (timer) { clearTimeout(timer); timer = null; } };
 
       return fetch(url, init).then(function (r) {
-        clear();
-        return r.json().catch(function () { return {}; }).then(function (j) {
+        return r.json().catch(function (error) {
+          if (timedOut) throw error;
+          return {};
+        }).then(function (j) {
+          clear();
           if (!r.ok || (j && j.success === false)) {
             // SW oflayn bo'lganda 503 qaytaradi
             if (r.status === 503) throw new Error('OFFLINE_503');
             throw new Error((j && (j.error || j.message)) || ('HTTP ' + r.status));
           }
           /* Yozuv o'tdi — service worker'dagi o'qish keshi endi eskirdi. */
-          App._invalidateData(action);
+          App._invalidateData(action, payload);
           return j;
         });
       }).catch(function(e) {
@@ -160,7 +172,7 @@
            SAQLANGAN javobni oladi. Ilgari server bu kalitni bilmasdi va
            bu yerda dublikat yozuv xavfi bor edi. */
         if (timedOut || (e && e.name === 'AbortError')) {
-          if (init.method === 'POST' && !_isReadAction &&
+          if (init.method === 'POST' && !_isReadAction && !isOnlineOnly &&
               App._enqueueOffline(action, payload, opts, _idemKey)) {
             App.toast('Server javob bermadi — keyin qayta yuboriladi');
             return { success: true, offlineSaved: true };
@@ -177,6 +189,9 @@
            natijada bosh sahifadagi kunlik statistika jimgina bo'sh
            ko'rinardi. Endi o'qish xatosi chaqiruvchiga yetib boradi. */
         var isRead = _isReadAction;
+        if (offline && isOnlineOnly) {
+          throw new Error('Bu amal internet ulanishini talab qiladi.');
+        }
         if (init.method === 'POST' && offline && !isRead) {
           /* Navbatga qo'yish MUVAFFAQIYATINI tekshiramiz. Ilgari natija
              e'tiborga olinmasdi: kvota to'lganda ham "saqlandi" deyilardi
@@ -197,7 +212,10 @@
        keyin eski kesh noto'g'ri bo'lib qoladi (masalan yangi mavzu ro'yxatda
        ko'rinmasdi), shuning uchun yozuvdan so'ng SW ga "keshni bo'shat"
        deymiz va keyingi o'qish tarmoqdan keladi. */
-    _invalidateData: function (action) {
+    _invalidateData: function (action, payload) {
+      if (App.vocabData && /^(save|rename|delete)_dict_cat$/.test(action)) {
+        App.vocabData.invalidate(payload && payload.lang);
+      }
       try {
         if ((window.READ_ACTIONS || []).indexOf(action) >= 0) return;   // o'qish — tegmaymiz
         var sw = navigator.serviceWorker && navigator.serviceWorker.controller;
@@ -205,24 +223,9 @@
       } catch (e) {}
     },
 
-    /* SW orqa fonda yangi ma'lumot topsa shu chaqiriladi. Sahifani
-       shovqinsiz qayta chizamiz — lekin faqat foydalanuvchi ish ustida
-       bo'lmaganda: ochiq oyna (sheet) yoki matn kiritish jarayonini
-       uzib yuborish yaramaydi. */
+    /* Sinxronlash joriy mashq yoki tahrirni uzmaydi. */
     _onDataUpdated: function () {
-      /* Boshqa qurilmadan yangi ma'lumot keldi. `WordState` ro'yxatlarni
-         XOTIRADA keshlaydi, `App.reload()` esa faqat ko'rinishni qayta
-         chizadi — modul keshiga tegmaydi. Shuning uchun keshni ATAYLAB
-         bekor qilamiz, aks holda telefonda belgilangan so'z kompyuterda
-         eski holatda ko'rinaverardi. */
       if (window.WordState && WordState.refresh) WordState.refresh();
-      if (App._sheet) return;
-      var a = document.activeElement;
-      if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return;
-      clearTimeout(App._duT);
-      App._duT = setTimeout(function () {
-        try { App.reload(); } catch (e) {}
-      }, 60);
     },
 
     /* ---- OFLAYN NAVBAT ----
@@ -235,7 +238,6 @@
     _QKEY: '__remote_storage_offline_q',
     _QKEY_OLD: 'app_offline_q',
     _QMAX: 200,        // navbat cheksiz o'smasin — localStorage kvotasi bor
-    _QMAX_TRIES: 5,    // doimiy xato beradigan element abadiy aylanmasin
 
     _uuid: function () {
       try {
@@ -260,7 +262,7 @@
       var raw = JSON.stringify(q);
       try {
         var B = window.RemoteStorageBridge;
-        if (B && B.localSet) B.localSet(App._QKEY, raw);
+        if (B && B.localSet) return B.localSet(App._QKEY, raw);
         else localStorage.setItem(App._QKEY, raw);
         return true;
       } catch (e) { return false; }
@@ -274,12 +276,13 @@
         var oldQ = JSON.parse(old || '[]');
         if (Array.isArray(oldQ) && oldQ.length) {
           var q = App._qRead();
-          oldQ.forEach(function (it) {
+          var knownIds = new Set(q.map(function (it) { return it.id; }));
+          var migrated = oldQ.filter(function (it) { return it && (!it.id || !knownIds.has(it.id)); });
+          migrated.forEach(function (it) {
             if (!it.id) it.id = App._uuid();
             if (typeof it.tries !== 'number') it.tries = 0;
-            q.push(it);
           });
-          App._qWrite(q.slice(-App._QMAX));
+          if (!App._qWrite(migrated.concat(q))) return;
         }
         localStorage.removeItem(App._QKEY_OLD);
       } catch (e) {}
@@ -288,8 +291,8 @@
     _enqueueOffline: function(action, payload, opts, idemKey) {
       var q = App._qRead();
       if (q.length >= App._QMAX) {
-        q.splice(0, q.length - App._QMAX + 1);
-        App.toast('⚠️ Oflayn navbat to\'ldi — eng eski o\'zgarishlar tashlandi');
+        App.toast('Oflayn navbat to\'ldi. Avval saqlangan o\'zgarishlarni sinxronlang.');
+        return false;
       }
       q.push({
         /* `id` — idempotency kaliti. Qayta yuborishda O'ZGARMAYDI, shuning
@@ -302,52 +305,77 @@
       return App._qWrite(q);
     },
 
-    syncOffline: function() {
-      if (App._syncing) return Promise.resolve();   // poyga: startup + 'online' bir vaqtda
+    _qSettle: function (id, retryCount) {
+      var current = App._qRead();
+      var index = current.findIndex(function (entry) { return entry.id === id; });
+      if (index < 0) return true;
+      if (retryCount === undefined) current.splice(index, 1);
+      else current[index].tries = retryCount;
+      return App._qWrite(current);
+    },
+
+    syncOffline: function () {
+      if (App._syncing) return App._syncing;
       App._qMigrate();
-      var q = App._qRead();
-      if (!q.length) return Promise.resolve();
-      App._syncing = true;
-
-      var keep = [], sent = 0, failed = 0;
-      var p = Promise.resolve();
-
-      q.forEach(function(item) {
-        p = p.then(function() {
-          var url = App.api + '?action=' + encodeURIComponent(item.action) +
-                    (item.opts && item.opts.query ? '&' + item.opts.query : '');
-          var h = { 'X-Idempotency-Key': item.id || '' };
-          if (item.payload) h['Content-Type'] = 'application/json';
-          return fetch(url, {
-            method: 'POST', cache: 'no-store',
-            body: item.payload ? JSON.stringify(item.payload) : undefined,
-            headers: h
-          }).then(function(r) {
-            if (r.ok) { sent++; return; }
-            /* 4xx — validatsiya/ruxsat xatosi. Qayta urinish HECH QACHON
-               yordam bermaydi (masalan admin qorovuli 403 beradi), shuning
-               uchun navbatdan olib tashlaymiz. 408/429 esa vaqtinchalik. */
-            if (r.status >= 400 && r.status < 500 && r.status !== 408 && r.status !== 429) {
-              failed++; return;
+      App._syncing = Promise.resolve().then(async function () {
+        var sent = 0, failed = 0;
+        try {
+          while (true) {
+            var item = App._qRead()[0];
+            if (!item) break;
+            var isRead = (window.READ_ACTIONS || []).indexOf(item.action) >= 0;
+            var isOnlineOnly = (window.ONLINE_ONLY_WRITE_ACTIONS || []).indexOf(item.action) >= 0;
+            if (isRead || isOnlineOnly) {
+              if (!App._qSettle(item.id)) break;
+              if (isOnlineOnly) failed++;
+              continue;
             }
-            throw new Error('HTTP ' + r.status);
-          }).catch(function() {
-            item.tries = (item.tries || 0) + 1;
-            if (item.tries >= App._QMAX_TRIES) { failed++; return; }
-            keep.push(item);
-          });
-        });
-      });
-
-      return p.then(function() {
-        App._qWrite(keep);
-        App._syncing = false;
-        if (sent) {
-          App.toast(sent + ' ta oflayn o\'zgarish serverga yuborildi');
-          App._invalidateData('');   // yozuvlar o'tdi — o'qish keshi eskirdi
+            var status = 0;
+            var accepted = false;
+            try {
+              var url = App.api + '?action=' + encodeURIComponent(item.action) +
+                        (item.opts && item.opts.query ? '&' + item.opts.query : '');
+              var headers = { 'X-Idempotency-Key': item.id || '' };
+              if (item.payload) headers['Content-Type'] = 'application/json';
+              var request = {
+                method: 'POST', cache: 'no-store',
+                body: item.payload ? JSON.stringify(item.payload) : undefined,
+                headers: headers
+              };
+              if (typeof AbortSignal !== 'undefined' && AbortSignal.timeout) {
+                request.signal = AbortSignal.timeout(20000);
+              }
+              var response = await fetch(url, request);
+              var body = await response.json().catch(function () { return {}; });
+              status = response.status;
+              accepted = response.ok && (!body || body.success !== false);
+            } catch (_) {}
+            var temporary = status === 0 || status >= 500 ||
+                            [401, 408, 409, 425, 429].indexOf(status) >= 0;
+            if (temporary) {
+              App._qSettle(item.id, (item.tries || 0) + 1);
+              break;
+            }
+            // Tarmoqdan javob kelguncha qo'shilgan yozuvlarni joyida qoldiramiz.
+            if (!App._qSettle(item.id)) break;
+            if (accepted) {
+              sent++;
+              if (App.vocabData && /^(save|rename|delete)_dict_cat$/.test(item.action)) {
+                App.vocabData.invalidate(item.payload && item.payload.lang);
+              }
+            }
+            else failed++;
+          }
+        } finally {
+          App._syncing = null;
+          if (sent) {
+            App.toast(sent + ' ta oflayn o\'zgarish serverga yuborildi');
+            App._invalidateData('');
+          }
+          if (failed) App.toast(failed + ' ta o\'zgarish yuborilmadi.');
         }
-        if (failed) App.toast('⚠️ ' + failed + ' ta o\'zgarish yuborilmadi (xato yoki urinishlar tugadi)');
-      }).catch(function() { App._syncing = false; });
+      });
+      return App._syncing;
     },
 
     /* ---- RASMNI YUKLASHDAN OLDIN SIQISH ----
@@ -660,10 +688,10 @@
     },
 
     /* ---- helpers ---- */
-    esc: function (v) { var d = document.createElement('div'); d.textContent = v == null ? '' : String(v); return d.innerHTML; },
+    esc: function (v) { var d = document.createElement('div'); d.textContent = v == null ? '' : String(v); return d.innerHTML.replace(/"/g, '&quot;').replace(/'/g, '&#39;'); },
     /* --- Ilova belgisi (icon) — bitta manba, hamma joyda bir xil ---
        `data-app-icon` atributi qo'yilgan har qanday <img>/<link> avtomatik yangilanadi:
-       splash, sidebar, favicon, apple-touch-icon, kirish ekrani, sozlamalar. */
+       Apple Touch belgisi va sozlamalardagi ko‘rish oynasi. */
     appIconSrc: function () {
       try {
         var ic = localStorage.getItem('app_custom_icon_192') ||
@@ -673,8 +701,8 @@
            `?v=` SHART: `save_app_icon` faylning USTIGA yozadi, manzil esa
            o'zgarmaydi — versiyasiz brauzer eski keshlangan rasmni qaytaradi. */
         var v = localStorage.getItem('app_icon_version') || '';
-        return 'assets/icons/custom-app-icon-192.png' + (v ? '?v=' + v : '');
-      } catch (e) { return 'assets/icons/custom-app-icon-192.png'; }
+        return v ? 'assets/icons/custom-app-icon-192.png?v=' + encodeURIComponent(v) : 'assets/icons/app-icon.png';
+      } catch (e) { return 'assets/icons/app-icon.png'; }
     },
     applyAppIcon: function () {
       var src = App.appIconSrc();
@@ -715,6 +743,13 @@
       var root = document.documentElement;
       if (t === 'dark' || t === 'light') root.setAttribute('data-theme', t);
       else root.removeAttribute('data-theme');
+
+      var favicon = document.getElementById('brand-favicon');
+      if (favicon) {
+        var filename = t === 'dark' ? 'sh-oq.svg' : (t === 'light' ? 'sh-qora.svg' : 'favicon.svg');
+        var nextIcon = favicon.href.replace(/(?:favicon|sh-oq|sh-qora)\.svg(?=\?|$)/, filename);
+        if (favicon.href !== nextIcon) favicon.href = nextIcon;
+      }
 
       // Mobil brauzer paneli rangi joriy fon bilan bir xil bo'lsin
       try {
@@ -827,7 +862,7 @@
   function parseCurrentUrl() {
     var view = 'home', params = {};
     var hash = location.hash || '';
-    var m = hash.match(/^#\/?([\w-]+)(?:\?(.*))?$/);
+    var m = hash.match(/^#\/?([\w-]+(?:\/[\w-]+)*)\/?(?:\?(.*))?$/);
     if (m) {
       if (views[m[1]]) view = m[1];
       if (m[2]) {
@@ -1192,10 +1227,15 @@
       this.el.querySelector('.p-time').textContent = (m < 10 ? '0'+m : m) + ':' + (s < 10 ? '0'+s : s);
     },
     notify: function() {
-      if ('Notification' in window && Notification.permission === 'granted') {
-        new Notification(this.mode === 'work' ? 'Vaqt tugadi! Dam oling.' : 'Dam olish tugadi! Ishga qayting.');
-      } else if ('Notification' in window && Notification.permission !== 'denied') {
-        Notification.requestPermission();
+      var title = this.mode === 'work' ? '⏰ Vaqt tugadi!' : '🔔 Tanaffus tugadi!';
+      var body = this.mode === 'work' ? '5 daqiqa dam oling.' : 'Ishga qaytish vaqti bo\'ldi.';
+      if (window.Notify && typeof Notify.sendNative === 'function') {
+        var prefs = Notify.prefs ? Notify.prefs() : { enabled: true, timerAuto: true };
+        if (prefs.enabled !== false && prefs.timerAuto !== false) {
+          Notify.sendNative({ title: title, body: body, route: 'home', tag: 'yordamchi-pomo' });
+        }
+      } else if ('Notification' in window && Notification.permission === 'granted') {
+        try { new Notification(title, { body: body, icon: 'assets/icons/notify-icon.png?v=circle1' }); } catch (_) {}
       }
       App.toast(this.mode === 'work' ? 'Vaqt tugadi! 5 daqiqa dam oling.' : 'Dam olish tugadi! Ishga qayting.');
     }
@@ -1204,6 +1244,145 @@
     App.Pomo.init(); 
     App.syncOffline();
   });
-  window.addEventListener('online', function() { App.syncOffline(); });
+  window.addEventListener('online', function() {
+    App.syncOffline().then(function () { App.checkRemoteSync(true); });
+  });
+
+  /* ---- Qurilmalararo jonli sinxronizatsiya va ilova qobig'i ko'prigi ----
+     Saytda yoki mobil/kompyuter ilovalarida biror o'zgarish kiritilganda,
+     boshqa ochiq qurilma oynaga qaytganda yoki onlayn holatda `sync_meta`
+     orqali farqni sezadi va keshni yangilab ekranni qayta chizadi. */
+  App._lastRevs = null;
+  App._revChecking = false;
+  App._lastRevCheckTs = 0;
+
+  App.checkRemoteSync = function (force) {
+    var now = Date.now();
+    if (!force && (App._revChecking || (now - App._lastRevCheckTs) < 15000)) {
+      return Promise.resolve();
+    }
+    if (window.Auth && Auth.checked && !Auth.user) return Promise.resolve();
+    App._revChecking = true;
+    App._lastRevCheckTs = now;
+
+    return fetch(App.api + '?action=sync_meta&_=' + now, { method: 'GET', cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (j) {
+        App._revChecking = false;
+        if (!j || !j.success || !j.revisions) return;
+        var prev = App._lastRevs;
+        var next = j.revisions;
+        App._lastRevs = next;
+        if (!prev) return;
+
+        var changedKeys = Object.keys(next).filter(function (k) {
+          return prev[k] !== undefined && prev[k] !== next[k];
+        });
+        if (!changedKeys.length) return;
+
+        try {
+          var sw = navigator.serviceWorker && navigator.serviceWorker.controller;
+          if (sw) sw.postMessage({ type: 'invalidate-data' });
+        } catch (e) {}
+
+        var p = Promise.resolve();
+        if (changedKeys.indexOf('storage') >= 0 && window.RemoteStorageBridge && window.RemoteStorageBridge.reset) {
+          var em = (window.Auth && Auth.user && (Auth.user.doktor_email || Auth.user.email)) || '';
+          p = window.RemoteStorageBridge.reset(em).catch(function () {});
+        }
+        p.then(function () { App._onDataUpdated(); });
+      })
+      .catch(function () { App._revChecking = false; });
+  };
+
+  App.shellStatus = null;
+  App._dispatchingShellStatus = false;
+  App.onShellStatus = function (st) {
+    App.shellStatus = st || null;
+    if (!App._dispatchingShellStatus) {
+      App._dispatchingShellStatus = true;
+      try {
+        window.dispatchEvent(new CustomEvent('yordamchi:shell-status', { detail: App.shellStatus }));
+      } catch (e) {}
+      App._dispatchingShellStatus = false;
+    }
+    if (st && st.otaState === 'ready' && st.otaVersion && App._notifiedOtaVer !== st.otaVersion) {
+      App._notifiedOtaVer = st.otaVersion;
+      App.showOtaBanner(st);
+    }
+  };
+
+  /* Electron preload.js (contextIsolation: true) to'g'ridan-to'g'ri window.App ni
+     ko'ra olmaydi va statusni `yordamchi:shell-status` hodisasi orqali yuboradi. */
+  window.addEventListener('yordamchi:shell-status', function (ev) {
+    if (App._dispatchingShellStatus) return;
+    if (ev && ev.detail) App.onShellStatus(ev.detail);
+  });
+  document.addEventListener('DOMContentLoaded', function () {
+    try {
+      if (window.YordamchiShell && typeof window.YordamchiShell.getStatus === 'function') {
+        var initial = window.YordamchiShell.getStatus();
+        if (initial) App.onShellStatus(initial);
+      }
+    } catch (e) {}
+  });
+
+  App.showOtaBanner = function (st) {
+    var old = document.getElementById('ota-ready-banner');
+    if (old) old.remove();
+    var bar = document.createElement('div');
+    bar.id = 'ota-ready-banner';
+    bar.className = 'ota-banner';
+    bar.setAttribute('role', 'status');
+    bar.innerHTML =
+      '<span class="ota-banner-msg">Yangi talqin tayyor (' + App.esc(st.otaVersion || '') + ')</span>' +
+      '<button type="button" class="btn sm ota-banner-btn" id="ota-apply-btn">Yangilash</button>' +
+      '<button type="button" class="icon-btn ghost ota-banner-close" id="ota-close-btn" aria-label="Yopish">&times;</button>';
+    document.body.appendChild(bar);
+    bar.querySelector('#ota-close-btn').onclick = function () { bar.remove(); };
+    bar.querySelector('#ota-apply-btn').onclick = function () {
+      this.disabled = true;
+      this.textContent = 'Qo\'llanmoqda...';
+      if (window.YordamchiShell && typeof window.YordamchiShell.applyUpdate === 'function') {
+        window.YordamchiShell.applyUpdate();
+        return;
+      }
+
+      var button = this;
+      var entry = new URL('index.html', location.href);
+      entry.searchParams.set('app_update', st.otaVersion);
+      var controller = new AbortController();
+      var timer = setTimeout(function () { controller.abort(); }, 8000);
+      fetch(entry.href, { cache: 'no-store', signal: controller.signal })
+        .then(function (response) {
+          if (!response.ok) throw new Error('Yangilanish yuklanmadi');
+          return response.text();
+        }).then(function (html) {
+          var doc = new DOMParser().parseFromString(html, 'text/html');
+          var meta = doc.querySelector('meta[name="app-build"]');
+          if (!meta || meta.content < st.otaVersion) throw new Error('Yangilanish hali tayyor emas');
+          if (bar.isConnected) location.reload();
+        }).catch(function () {
+          if (!bar.isConnected) return;
+          button.disabled = false;
+          button.textContent = 'Qayta urinish';
+          App.toast('Yangilanish yuklanmadi. Qayta urinib ko‘ring.');
+        }).finally(function () { clearTimeout(timer); });
+    };
+  };
+
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden) {
+      App.syncOffline().then(function () { App.checkRemoteSync(false); });
+    }
+  });
+  window.addEventListener('focus', function () {
+    App.syncOffline().then(function () { App.checkRemoteSync(false); });
+  });
+  setInterval(function () {
+    if (!document.hidden && navigator.onLine !== false) {
+      App.syncOffline().then(function () { App.checkRemoteSync(false); });
+    }
+  }, 45000);
 
 })();

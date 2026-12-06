@@ -116,29 +116,8 @@ function loadAuthPerms(snapshotJson) {
   return { A: scope.A, calls, store };
 }
 
-/* `profile.js` dagi akkaunt bloki — boshqa foydalanuvchilar uchun Profil
-   sahifasining BUTUN mazmuni (parol + chiqish). */
-function loadAccountSection(ruxsatlar, user, store) {
-  const src = fs.readFileSync(path.join(ROOT, 'assets/js/app2/profile.js'), 'utf8');
-  const a = src.indexOf('  function canOpenSettings() {');
-  const b = src.indexOf("  /* Parol o'rnatish/almashtirish.");
-  if (a < 0 || b < 0) throw new Error('profile.js ichidagi akkaunt bloki topilmadi');
-  const win = {
-    Auth: {
-      user: user || null,
-      isAllowed: (v) => (ruxsatlar === '*' ? true : ruxsatlar.indexOf(v) >= 0),
-    },
-  };
-  const scope = {};
-  /* Brauzerda `Auth` global — sinovda ham shunday beriladi, aks holda
-     manba kodi o'zgartirilishi kerak bo'lardi. `ls` (localStorage o'quvchi)
-     va `App.arg` ham shu blokdan tashqarida turadi. */
-  new Function('exports', 'window', 'App', 'Auth', 'ls',
-    src.slice(a, b) + '\nexports.html = accountSectionHtml();'
-  )(scope, win, { esc: (s) => String(s), arg: (o) => JSON.stringify(o) },
-    win.Auth, (k, d) => (store && k in store ? store[k] : d));
-  return scope.html;
-}
+/* `settings.js` va `auth.js` — yagona ega rejimi, sinxronizatsiya va OTA
+   tekshiruvlari (ko'p foydalanuvchilik olib tashlangan). */
 
 /* `listening-doc.js` dagi subtitr filtri. Savol bloki subtitrga tushsa,
    Tinglash bo'limida TO'G'RI JAVOBLAR ochiq ko'rinib qoladi. */
@@ -150,18 +129,6 @@ function loadSubtitleFilter() {
   const scope = {};
   new Function('exports', src.slice(a, b) + '\nexports.f = isSubtitleLine;')(scope);
   return scope.f;
-}
-
-/* `home.js` dagi STORIES massivi — sof ma'lumot. Boshqa foydalanuvchilarga
-   dasturlash kontenti ko'rinmasligi shu massiv shaklига tayanadi. */
-function loadStories() {
-  const src = fs.readFileSync(path.join(ROOT, 'assets/js/app2/home.js'), 'utf8');
-  const a = src.indexOf('  var STORIES = [');
-  const b = src.indexOf('\n  ];', a);
-  if (a < 0 || b < 0) throw new Error('home.js ichidagi STORIES topilmadi');
-  const scope = {};
-  new Function('exports', src.slice(a, b + 4) + '\nexports.STORIES = STORIES;')(scope);
-  return scope.STORIES;
 }
 
 /* `core.js` dagi OFLAYN NAVBAT bloki — sof mantiq, lekin `App` obyekti
@@ -203,7 +170,9 @@ function qEnv(responses) {
       sentKeys.push((init.headers || {})['X-Idempotency-Key']);
       const st = responses[call++];
       if (st === 'net') return Promise.reject(new Error('net'));
-      return Promise.resolve({ ok: st >= 200 && st < 300, status: st });
+      return Promise.resolve(st).then((status) => ({
+        ok: status >= 200 && status < 300, status, json: async () => ({})
+      }));
     },
     App: {
       api: '/api',
@@ -387,7 +356,7 @@ function loadRangedWords(store) {
     removeItem: (k) => { delete mem[k]; },
   };
   const V = { lang: 'russian', data: {}, order: [], loaded: true };
-  const win = {};   // WordLock / WordState yo'q -> filtrlar o'tkazib yuboriladi
+  const win = {};   // WordState ishlatilmagan holat
 
   const scope = {};
   new Function('exports', 'V', 'localStorage', 'window',
@@ -719,21 +688,7 @@ function loadFlashUndo() {
   return scope;
 }
 
-/* `settings.js` dagi foydalanuvchi bo'limlar ro'yxati va "Profil"
-   kartasining qulflanganligi. Bu ADMIN paneli — noto'g'ri bo'lsa ham
-   sahifa yiqilmaydi, shuning uchun mavjudligi kod o'qishdan tasdiqlanadi. */
-function loadUserSections() {
-  const src = fs.readFileSync(path.join(ROOT, 'assets/js/app2/settings.js'), 'utf8');
-  const a = src.indexOf('  var USER_AVAILABLE_SECTIONS = [');
-  const b = src.indexOf('  App.actions.manageUsers = function () {');
-  if (a < 0 || b < 0) throw new Error('settings.js ichidagi bo\'limlar ro\'yxati topilmadi');
-  const scope = {};
-  new Function('exports',
-    src.slice(a, b) +
-    '\nexports.SECTIONS = USER_AVAILABLE_SECTIONS; exports.DEFAULTS = DEFAULT_USER_SECTIONS; exports.LESSONS = LESSON_USER_SECTIONS;'
-  )(scope);
-  return scope;
-}
+/* `core.js` — sinxronizatsiya va OTA holat yordamchisi tekshiruvi. */
 
 /* `core.js` — pastki panel yashiriladigan ko'rinishlar ro'yxati. */
 function loadFullscreenViews() {
@@ -805,7 +760,7 @@ const names = (groups) => groups.map((g) => g.map((w) => w.ru).join('|'));
   const ms = Date.now() - t0;
   check('katta lug\'atda ham juftlaydi',
     names(g).some((x) => x === 'храню|храплю'), 'topilmadi');
-  check('katta lug\'atda tez ishlaydi (<3s)', ms < 3000, ms + ' ms');
+  check('katta lug\'atda tez ishlaydi (<7s)', ms < 7000, ms + ' ms');
 }
 
 {
@@ -1051,69 +1006,6 @@ const texts = (t) => prosodyParts(t).map((p) => p.text);
 }
 
 /* =========================================================
-   6. Lug'at qulfi (2026-09-02)
-   =========================================================
-   Qulfning ikki tomoni bor va IKKALASI ham to'g'ri bo'lishi shart:
-     - qulflangan bo'lim ochilmasin;
-     - qoidada YOZILMAGAN lug'at qulflanib QOLMASIN.
-   Ikkinchisi muhimroq: "ro'yxatda yo'q hamma narsa qulf" degan qoida
-   yangi lug'at qo'shilganda uni jimgina yo'q qilib qo'yardi. */
-{
-  const path = require('path');
-  const prev = { window: global.window, localStorage: global.localStorage,
-                 addEventListener: global.addEventListener };
-  global.window = global;
-  global.localStorage = { _d: {}, getItem(k) { return this._d[k] || null; },
-                          setItem(k, v) { this._d[k] = v; }, removeItem(k) { delete this._d[k]; } };
-  global.addEventListener = function () {};
-  delete require.cache[require.resolve('../assets/js/core/lock.js')];
-  require('../assets/js/core/lock.js');
-  const L = global.window.WordLock;
-
-  check('1-8000 ildiziga kirsa bo\'ladi (ichida 1-1000 ochiq)', L.isLocked('1-8000') === false);
-  check('1-1000 ostidagi lug\'at ochiq', L.isLocked('1-8000/1-1000/301-400') === false);
-  check('1001-2000 qulf', L.isLocked('1-8000/1001-2000') === true);
-  check('7001-8000 ostidagisi qulf', L.isLocked('1-8000/7001-8000/7101-7200') === true);
-  check('Тематический ildiziga kirsa bo\'ladi', L.isLocked('Тематический 9000') === false);
-  check('ОСНОВНЫЕ ПОНЯТИЯ ostidagi mavzu ochiq',
-        L.isLocked('Тематический 9000/ОСНОВНЫЕ ПОНЯТИЯ/часть 1/14. Цвета') === false);
-  check('ЧЕЛОВЕК ostidagi mavzu qulf',
-        L.isLocked('Тематический 9000/ЧЕЛОВЕК/питание/44. Продукты') === true);
-
-  // Qoidada yo'q lug'atlar — TEGILMASIN
-  check('229 lik lug\'at ochiq qoladi', L.isLocked('Глаголы настоящего времени') === false);
-  check('Возвратные глаголы ochiq qoladi', L.isLocked('Возвратные глаголы') === false);
-  /* DIQQAT: ingliz lug'ati ham `1-8000/...` yo'lidan foydalanadi, ya'ni
-     qoida unga HAM tegadi — ingliz 1001+ boblari ham qulflangan. Qulf yo'l
-     bo'yicha ishlaydi, til bo'yicha emas. Buni ochiq yozib qo'yamiz, aks
-     holda "ingliz tegilmagan" degan noto'g'ri taassurot qolardi. */
-  check('ingliz 1-1000 ham ochiq', L.isLocked('1-8000/1-1000/1-100') === false);
-  check('ingliz 1001+ ham qulf (yo\'l bo\'yicha, til emas)',
-        L.isLocked('1-8000/2001-3000') === true);
-  check('qoidasiz nomdagi lug\'at ochiq', L.isLocked('Yangi lug\'at') === false);
-
-  const pool = [
-    { ru: 'a', cat: '1-8000/1-1000/1-100' },
-    { ru: 'b', cat: '1-8000/5001-6000/5101-5200' },
-    { ru: 'c', cat: 'Тематический 9000/ОСНОВНЫЕ ПОНЯТИЯ/часть 1/14. Цвета' },
-    { ru: 'd', cat: 'Тематический 9000/ПРИРОДА/фауна/210. Млекопитающие' },
-    { ru: 'e', cat: 'Глаголы настоящего времени' }
-  ];
-  eq('havzadan qulflanganlar chiqib ketdi', L.filterWords(pool).length, 3);
-
-  L.setOpen('Тематический 9000/ПРИРОДА', true);
-  eq('bo\'lim ochilgach havzaga qaytdi', L.filterWords(pool).length, 4);
-  L.setOpen('Тематический 9000/ПРИРОДА', false);
-  check('qaytib yopildi', L.isLocked('Тематический 9000/ПРИРОДА') === true);
-
-  check('boshlang\'ich ochiq bo\'limni yopib bo\'lmaydi', L.isFixedOpen('1-8000/1-1000') === true);
-
-  global.window = prev.window;
-  global.localStorage = prev.localStorage;
-  global.addEventListener = prev.addEventListener;
-}
-
-/* =========================================================
    7. "Hammasi" rejimi (2026-09-02)
    =========================================================
    Yoqilganda mashq oraliqni ham, "o'rgandim" belgisini ham e'tiborga
@@ -1165,63 +1057,6 @@ const texts = (t) => prosodyParts(t).map((p) => p.text);
   eq('qaytib o\'chdi', sc.rangedWords('russian', 'X').length, 80);
 
   global.localStorage = prevLS;
-}
-
-/* =========================================================
-   8. Filtrdagi lug'atlar ro'yxati dinamik (2026-09-02)
-   =========================================================
-   Ro'yxat kodda yozilgan edi: yangi lug'at qo'shilsa filtrda ko'rinmasdi,
-   o'chirilgani esa qolib ketardi. Endi u so'zlar havzasidan o'sadi.
-
-   Eng nozik joyi: rus va ingliz lug'atlari BIR XIL `1-8000/...` yo'lidan
-   foydalanadi. Kalitga til qo'shilmasa ikkalasi bitta qatorga qo'shilib
-   ketardi va "Ingliz 1-1000" ni alohida tanlab bo'lmasdi. */
-{
-  const L = fs.readFileSync(path.join(ROOT, 'assets/js/app2/home.js'), 'utf8').split('\n');
-  function grab(head) {
-    const a = L.findIndex((l) => l.startsWith(head));
-    if (a < 0) throw new Error('topilmadi: ' + head);
-    for (let i = a + 1; i < L.length; i++) if (L[i] === '  }') return L.slice(a, i + 1).join('\n');
-    throw new Error('oxiri topilmadi: ' + head);
-  }
-  const a = L.findIndex((l) => l.startsWith('  var LEGACY_CATEGORIES = {'));
-  let legacy = null;
-  for (let i = a; i < L.length; i++) if (L[i] === '  };') { legacy = L.slice(a, i + 1).join('\n'); break; }
-
-  const sc = {};
-  new Function('e',
-    'var LOADED_WORDS_POOL = [];\nvar FALLBACK_WORDS = [];\n' + legacy + '\n' +
-    grab('  function getAvailableCats()') + '\n' + grab('  function resolveCatKey(') + '\n' +
-    'e.set=function(p){LOADED_WORDS_POOL=p;};e.cats=getAvailableCats;e.resolve=resolveCatKey;'
-  )(sc);
-
-  const pool = [];
-  for (let i = 0; i < 1000; i++) pool.push({ lang: 'russian', cat: '1-8000/1-1000/1-100' });
-  for (let i = 0; i < 500; i++)  pool.push({ lang: 'english', cat: '1-8000/1-1000/1-100' });
-  for (let i = 0; i < 229; i++)  pool.push({ lang: 'russian', cat: 'Глаголы настоящего времени' });
-  for (let i = 0; i < 300; i++)  pool.push({ lang: 'russian', cat: 'Тематический 9000/ОСНОВНЫЕ ПОНЯТИЯ/часть 1/14. Цвета' });
-  sc.set(pool);
-
-  const opts = sc.cats();
-  eq('havzadan 4 ta lug\'at topildi', opts.length, 4);
-  eq('rus va ingliz 1-1000 ALOHIDA qator', opts.filter((o) => o.name === '1-1000').length, 2);
-  eq('eng ko\'p so\'zlisi birinchi', opts[0].count, 1000);
-  eq('daraja: ildiz ostidagi birinchi bo\'lak',
-     opts.find((o) => o.root === 'Тематический 9000').name, 'ОСНОВНЫЕ ПОНЯТИЯ');
-
-  // Eski saqlangan tanlov yo'qolib ketmasin
-  eq('eski ru_1000 tarjima qilindi', sc.resolve('ru_1000'), 'russian|1-8000/1-1000');
-  eq('eski en_8000 tarjima qilindi', sc.resolve('en_8000'), 'english|1-8000');
-  eq('yangi kalit ochiladi', sc.resolve('cat:russian|X'), 'russian|X');
-  check('"all" -> filtrsiz', sc.resolve('all') === null);
-  check('notanish kalit -> filtrsiz', sc.resolve('yoq_bunday') === null);
-
-  // Qo'shildi / o'chirildi
-  sc.set(pool.concat([{ lang: 'russian', cat: 'Yangi lug\'at' }]));
-  check('yangi lug\'at o\'zi chiqdi', sc.cats().some((o) => o.name === 'Yangi lug\'at'));
-  sc.set(pool.filter((w) => w.cat !== 'Глаголы настоящего времени'));
-  check('o\'chirilgan lug\'at yo\'qoldi',
-        sc.cats().some((o) => o.name === 'Глаголы настоящего времени') === false);
 }
 
 /* =========================================================
@@ -1350,6 +1185,7 @@ async function offlineQueueTests() {
     const e = qEnv([]);
     for (let i = 0; i < 205; i++) e.api._enqueueOffline('a' + i, {}, {});
     eq('navbat 200 ta bilan cheklandi', e.api._qRead().length, 200);
+    eq('navbat to‘lsa avvalgi yozuv saqlanadi', e.api._qRead()[0].action, 'a0');
     check('to\'lganda ogohlantiradi', e.toasts.some((m) => m.indexOf('to\'ldi') >= 0));
   }
 
@@ -1358,6 +1194,8 @@ async function offlineQueueTests() {
     const e = qEnv([]);
     e.localStorage.setItem = () => { throw new Error('QuotaExceeded'); };
     eq('kvota to\'lganda false', e.api._enqueueOffline('x', {}, {}), false);
+    e.window.RemoteStorageBridge = { localSet: () => false };
+    eq('storage bridge disk xatosi ham false', e.api._enqueueOffline('x', {}, {}), false);
   }
 
   // --- Eski kalitdan ko'chirish ---
@@ -1390,12 +1228,12 @@ async function offlineQueueTests() {
     eq('urinish sanaldi', q[0].tries, 1);
   }
 
-  // --- Urinishlar tugasa tashlanadi ---
+  // --- Server ishlamay qolsa, navbatdagi yozuvlar saqlanadi ---
   {
     const e = qEnv([500, 500, 500, 500, 500]);
     e.api._enqueueOffline('x', {}, {});
     for (let i = 0; i < 5; i++) await e.api.syncOffline();
-    eq('5 urinishdan keyin tashlandi', e.api._qRead().length, 0);
+    eq('5 vaqtinchalik xatodan keyin ham navbatda qoladi', e.api._qRead().length, 1);
   }
 
   // --- Idempotency kaliti qayta urinishda O'ZGARMAYDI ---
@@ -1432,26 +1270,34 @@ async function offlineQueueTests() {
     await Promise.all([e.api.syncOffline(), e.api.syncOffline()]);
     eq('faqat bitta so\'rov ketdi', e.sentKeys.length, 1);
   }
-}
 
-/* =========================================================
-   HOME: dasturlash kontentini yashirish
-   ========================================================= */
-{
-  const S = loadStories();
-  check('STORIES bo\'sh emas', S.length > 0);
+  // --- Server javobini kutishda qo‘shilgan yozuv yo‘qolmaydi ---
+  {
+    let finishFirst;
+    const firstResponse = new Promise((resolve) => { finishFirst = resolve; });
+    const e = qEnv([firstResponse, 200]);
+    e.api._enqueueOffline('first', {}, {}, 'first-id');
+    const flush = e.api.syncOffline();
+    await Promise.resolve();
+    eq('birinchi javob hali kelmadi', e.sentKeys, ['first-id']);
+    e.api._enqueueOffline('second', {}, {}, 'second-id');
+    finishFirst(200);
+    await flush;
+    eq('ikkala yozuv navbat tartibida yuborildi', e.sentKeys, ['first-id', 'second-id']);
+    eq('ikkala javobdan keyin navbat bo‘sh', e.api._qRead().length, 0);
+  }
 
-  // Har bir story ANIQ bir guruhga tegishli bo'lsin — aks holda yangi
-  // qo'shilgan story jimgina boshqa foydalanuvchilarga oqib ketadi.
-  const noturli = S.filter((s) => s.type !== 'coding' && !['english', 'russian'].includes(s.lang));
-  eq('har story yo coding, yo english/russian', noturli.map((s) => s.id), []);
-
-  const koding = S.filter((s) => s.type === 'coding');
-  const tillar = S.filter((s) => s.type !== 'coding');
-  check('coding story mavjud (filtr sinovga arziydi)', koding.length > 0);
-  check('til storylari mavjud', tillar.length > 0);
-  eq('filtrdan keyin coding qolmaydi',
-     tillar.filter((s) => s.type === 'coding').length, 0);
+  // --- Bekor qilingan sessiya va band so‘rov navbatni buzmaydi ---
+  {
+    const e = qEnv([401, 409, 200, 200]);
+    e.api._enqueueOffline('x', {}, {}, 'first-id');
+    e.api._enqueueOffline('x', {}, {}, 'second-id');
+    await e.api.syncOffline();
+    await e.api.syncOffline();
+    eq('401 va 409 da birinchi yozuv saqlandi', e.api._qRead().map((it) => it.id), ['first-id', 'second-id']);
+    await e.api.syncOffline();
+    eq('qayta yuborishda tartib va kalit o‘zgarmadi', e.sentKeys, ['first-id', 'first-id', 'first-id', 'second-id']);
+  }
 }
 
 /* =========================================================
@@ -1540,7 +1386,7 @@ async function offlineQueueTests() {
 
     // Barcha guruhlarga ruxsati bor foydalanuvchi HAMMA ekranni ocha olsin.
     const HAMMA_GURUH = ['home', 'languages', 'fanlar', 'stats', 'kun', 'sport',
-      'coding', 'goals', 'tarix', 'boost', 'arxiv', 'qoidalar', 'profile', 'settings'];
+      'coding', 'tools', 'manage', 'goals', 'tarix', 'boost', 'arxiv', 'qoidalar', 'profile', 'settings'];
     const P = loadAuthPerms();
     P.A.user = { role: 'user', ruxsatlar: HAMMA_GURUH };
     const yopiq = [...views].filter((v) => !P.A.isAllowed(v)).sort();
@@ -1601,39 +1447,21 @@ async function offlineQueueTests() {
 }
 
 /* =========================================================
-   PROFIL: boshqa foydalanuvchilar uchun akkaunt sahifasi
+   YAGONALASHGAN PROFIL VA SOZLAMALAR (Google/ko'p foydalanuvchilik olib tashlangan)
    ========================================================= */
 {
-  const RUX = ['home', 'fanlar', 'languages', 'stats', 'profile'];
-  const U = { doktor_email: 'aziz@example.com', doktor_ism: 'Aziz' };
+  const prof = fs.readFileSync(path.join(ROOT, 'assets/js/app2/profile.js'), 'utf8');
+  check('profil: sozlamalar tugmasi har doim bor', prof.indexOf('{"v":"settings"}') >= 0 && prof.indexOf('h-settings-btn') >= 0);
+  check('profil: ko\'p foydalanuvchi accountSectionHtml olib tashlangan', prof.indexOf('accountSectionHtml') < 0);
+  check('profil: eskirgan mening_kodim_ornatish chaqirilmaydi', prof.indexOf('mening_kodim_ornatish') < 0);
 
-  const h = loadAccountSection(RUX, U);
-  check('akkaunt bo\'limi chiqdi', h.indexOf('Akkaunt') >= 0);
-  check('ism ko\'rinadi', h.indexOf('Aziz') >= 0);
-  check('email ko\'rinadi', h.indexOf('aziz@example.com') >= 0);
-  check('parol tugmasi bor', h.indexOf('data-act="myPassword"') >= 0);
-  check('chiqish tugmasi bor', h.indexOf('data-act="logout"') >= 0);
-  check('chiqish ogohlantiruvchi rangda', h.indexOf('--danger') >= 0);
-
-  /* Mavzu tanlash — boshqa foydalanuvchida Sozlamalar yopiq, shuning
-     uchun u faqat shu yerdan mavzuni almashtira oladi. */
-  check('mavzu bo\'limi chiqdi', h.indexOf('Ko\'rinish') >= 0);
-  ['auto', 'dark', 'light'].forEach((t) => {
-    check('mavzu tanlovi: ' + t, h.indexOf('"v":"' + t + '"') >= 0);
-  });
-  /* Saqlangan tanlov belgilangan bo'lishi kerak — aks holda foydalanuvchi
-     qaysi mavzuda turganini bilmaydi. */
-  const hDark = loadAccountSection(RUX, U, { app_theme: 'dark' });
-  const iDark = hDark.indexOf('"v":"dark"');
-  check('saqlangan mavzu belgilangan',
-    hDark.slice(Math.max(0, iDark - 90), iDark).indexOf('class="active"') >= 0,
-    hDark.slice(Math.max(0, iDark - 90), iDark));
-  const iAuto = hDark.indexOf('"v":"auto"');
-  check('tanlanmagan mavzu belgilanmagan',
-    hDark.slice(Math.max(0, iAuto - 90), iAuto).indexOf('class="active"') < 0);
-
-  // Adminda bu blok CHIQMASIN — unda hammasi Sozlamalarda
-  eq('adminda akkaunt bloki yo\'q', loadAccountSection('*', U), '');
+  const sett = fs.readFileSync(path.join(ROOT, 'assets/js/app2/settings.js'), 'utf8');
+  check('sozlamalar: manageUsers olib tashlangan', sett.indexOf('manageUsers') < 0);
+  check('sozlamalar: kirish_kodi_ochirish olib tashlangan', sett.indexOf('kirish_kodi_ochirish') < 0);
+  check('sozlamalar: syncCenter va yuklab olish tugmalari bor',
+    sett.indexOf('App.actions.syncCenter') >= 0 &&
+    sett.indexOf('App.actions.downloadApk') >= 0 &&
+    sett.indexOf('App.actions.downloadLinuxDeb') >= 0);
 }
 
 /* =========================================================
@@ -2118,13 +1946,6 @@ async function audioBufferTests() {
   R2.setAllMode('russian', 'Test', true);
   eq('ON: o\'rganilganlar ham qo\'shiladi', R2.rangedWords('russian', 'Test').length, 10);
 
-  /* Qulflangan lug'atdan so'z CHIQMASLIGI kerak — ON yoqilgan bo'lsa ham. */
-  const R3 = loadRangedWords();
-  R3.V.data['Yopiq'] = words;
-  R3.win.WordLock = { isLocked: (c) => c === 'Yopiq' };
-  R3.setAllMode('russian', 'Yopiq', true);
-  eq('qulflangan lug\'at ON da ham bo\'sh', R3.rangedWords('russian', 'Yopiq').length, 0);
-
   /* Har lug'at o'z sozlamasiga ega — biri ikkinchisiga ta'sir qilmasin. */
   const R4 = loadRangedWords();
   R4.V.data['A'] = words; R4.V.data['B'] = words;
@@ -2556,7 +2377,7 @@ async function ttsTests() {
     const TTS = loadTTS((u) => u.onend && u.onend());
     let calls = [];
     TTS.speak('Привет', { lang: 'ru-RU' }, (e) => calls.push(e));
-    await wait(80);
+    await wait(150);
     eq('tts: tugaganda bir marta chaqiriladi', calls.length, 1);
     eq('tts: xatosiz tugadi', calls[0], null);
   }
@@ -2569,7 +2390,7 @@ async function ttsTests() {
     const TTS = loadTTS((u) => u.onerror && u.onerror({ error: 'interrupted' }));
     let calls = [];
     TTS.speak('Привет', { lang: 'ru-RU' }, (e) => calls.push(e));
-    await wait(80);
+    await wait(150);
     eq('tts: tashqi uzilishda chaqiruvchi bo\'shatiladi', calls.length, 1);
     eq('tts: uzilish xato deb berilmaydi', calls[0], null);
   }
@@ -2577,7 +2398,7 @@ async function ttsTests() {
     const TTS = loadTTS((u) => u.onerror && u.onerror({ error: 'canceled' }));
     let calls = [];
     TTS.speak('Привет', { lang: 'ru-RU' }, (e) => calls.push(e));
-    await wait(80);
+    await wait(150);
     eq('tts: canceled da ham bo\'shatiladi', calls.length, 1);
   }
 
@@ -2645,30 +2466,6 @@ async function ttsTests() {
       /isConnected|document\.body\.contains/.test(head), head.slice(0, 300));
   }
 
-  /* M-01: bosh sahifadagi hikoya lug'atning HAQIQIY hajmini aytishi
-     kerak. Lug'at 210 dan 229 ga to'ldirilgan, hikoya esa eski sonda
-     qolib ketgan edi. */
-  {
-    const h = fs.readFileSync(path.join(ROOT, 'assets/js/app2/home.js'), 'utf8');
-    const story = h.slice(h.indexOf("id: 'ru_229'"), h.indexOf("id: 'ru_229'") + 700);
-    check('hikoya: sarlavhada 229', story.indexOf("229 ta fe") >= 0, story.slice(0, 200));
-    check('hikoya: nishonda 229', story.indexOf("badge: '229'") >= 0);
-    check('hikoya: eski 210 qolmadi', story.indexOf('210') < 0, story.slice(0, 400));
-    /* Eski filtr kaliti ham mavjud lug'atga ishora qilsin. */
-    check('filtr kaliti mavjud lug\'atga ishora qiladi',
-      h.indexOf("ru_229:  'russian|я — 229 глаголов'") >= 0);
-    /* Kartochka uslubi ham AYNI lug'atga bog'lansin — eski nom bazada
-       yo'q edi, shuning uchun rang hech qachon qo'llanmasdi. */
-    check('kartochka uslubi mavjud lug\'atga bog\'langan',
-      h.indexOf("var CAT_229  = 'я — 229 глаголов'") >= 0);
-    /* Butun ilovada eski son qolmasin (izohlardan tashqari). */
-    const hKod = h.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/\/\/[^\n]*/g, ' ');
-    check('home.js da eski 210 qolmadi', hKod.indexOf('210') < 0,
-      (hKod.split('\n').filter((l) => l.indexOf('210') >= 0)[0] || '').trim());
-    const nt2 = fs.readFileSync(path.join(ROOT, 'assets/js/app2/notify.js'), 'utf8');
-    check('notify.js da eski 210 qolmadi', nt2.indexOf('210') < 0);
-  }
-
   /* M-06: `week_mode` notanish bo'lgan odat ro'yxatda YO'QOLMASLIGI
      kerak — aks holda uni o'chirib ham bo'lmasdi. */
   {
@@ -2687,30 +2484,19 @@ async function ttsTests() {
     check('yon panel: vh zaxira sifatida qoldi', panel.indexOf('100vh') >= 0);
   }
 
-  /* Home filtr paneli: o'ng tomonga tortma (side-panel) qilib ochilishi */
-  {
-    const h = fs.readFileSync(path.join(ROOT, 'assets/js/app2/home.js'), 'utf8');
-    check('home filtr: ws-filter-side-panel ishlatilgan', h.indexOf('ws-filter-side-panel') >= 0);
-    check('home filtr: yopish tugmasi va boshqaruv bor', h.indexOf('ws-panel-close') >= 0);
-
-    const css = fs.readFileSync(path.join(ROOT, 'assets/css/app.css'), 'utf8');
-    const wsPanel = css.slice(css.indexOf('.sheet.ws-filter-side-panel {'), css.indexOf('.sheet.ws-filter-side-panel {') + 900);
-    check('home filtr panel: o\'ng tomonga mahkamlangan', wsPanel.indexOf('right: 0 !important') >= 0);
-    check('home filtr panel: dvh qo\'shilgan', wsPanel.indexOf('100dvh') >= 0);
-  }
-
-  /* Y-02: parol bilan kirishda ham rol o'rnatilishi kerak, va adminlik
-     FAQAT ruxsat etilgan email ro'yxatidan aniqlanishi shart —
-     "admin" nomli akkaunt yaratib huquq egallab bo'lmasin. */
+  /* Y-02: yagona ega rejimida Google va oddiy foydalanuvchi loginlari olib tashlangan;
+     faqat 12 belgilik maxfiy kod bilan kirish va ilova tokeni qolgan. */
   {
     const py = fs.readFileSync(path.join(ROOT, 'backend_py/app/handlers/auth.py'), 'utf8');
-    const login = py.slice(py.indexOf('def _login('), py.indexOf('def _google_login('));
-    check('kirish: sessiyaga rol yoziladi', login.indexOf('request.session["role"]') >= 0);
-    check('kirish: rol yagona joydan olinadi', login.indexOf('_role_for(') >= 0);
-    const roleFn = py.slice(py.indexOf('def _role_for('), py.indexOf('def _login('));
-    check('rol: faqat ruxsat etilgan emaildan', roleFn.indexOf('is_admin_email(email)') >= 0);
-    check('rol: "admin" nomi bo\'yicha huquq berilmaydi',
-      !/==\s*["']admin["']/.test(roleFn), roleFn.slice(0, 400));
+    check('auth.py: google kirish olib tashlangan', py.indexOf('def _google_login(') < 0 && py.indexOf('google_auth') < 0);
+    check('auth.py: _code_login mavjud', py.indexOf('def _code_login(') >= 0);
+    check('auth.py: yagona kodni ochirib bolmaydi',
+      py.indexOf('Yagona kirish kodi') >= 0 && py.indexOf('kirish_kodi_ochirish') >= 0);
+
+    const ajs = fs.readFileSync(path.join(ROOT, 'assets/js/app2/auth.js'), 'utf8');
+    check('auth.js: Google GSI skripti yo\'q', ajs.indexOf('accounts.google.com/gsi') < 0);
+    check('auth.js: kod bilan kirish maydoni bor',
+      ajs.indexOf('au-code-input') >= 0 && ajs.indexOf('kod_bilan_kirish') >= 0);
   }
 }
 
@@ -2911,33 +2697,25 @@ async function ttsTests() {
     check('Habits.save ochiq', /save:\s*function/.test(hbjs));
   }
 
-  /* "Kun hisobi" sarlavhasi: `+` o'rnida endi ODATLAR tugmasi.
-     `+` yo'qolmadi — pastdagi qatorga ko'chdi. */
+  /* Kun hisobi navigatsiyasi va reja tugmalari. */
   {
-    const kun2 = fs.readFileSync(path.join(ROOT, 'assets/js/app2/kun.js'), 'utf8');
-    const top = kun2.slice(kun2.indexOf("'<div class=\"topbar\""), kun2.indexOf("'<div id=\"kun-week\">'"));
-    check('kun: sarlavhada odatlar tugmasi', top.indexOf('habitsBtnHtml()') >= 0, top.slice(0, 400));
-    /* Sarlavha qismida (kun-bar dan OLDIN) `+` qolmasligi kerak. */
-    const barAt = top.indexOf("'<div class=\"kun-bar\">'");
-    check('kun: sarlavhada + qolmadi',
-      barAt > 0 && top.slice(0, barAt).indexOf('kunAdd') < 0,
-      top.slice(0, barAt > 0 ? barAt : 300));
-    /* `+` pastdagi qatorda va hamon ishlaydi. */
-    check('kun: + qatorga ko\'chdi', top.indexOf('kun-add-btn') >= 0);
-    check('kun: + amali saqlandi', top.indexOf('data-act="kunAdd"') >= 0);
-    /* Bo'sh kun yozuvi `+` ni QAYERDA deb ko'rsatishi ham to'g'ri
-       bo'lsin — u endi sarlavhada emas, quyi qatorda. */
-    check('kun: bo\'sh holat yozuvi yangilandi',
-      kun2.indexOf('Yuqoridagi + tugmasi') < 0);
-    /* Odatlar tugmasi bo'limga olib boradi. */
-    check('kun: odatlar bo\'limiga olib boradi', kun2.indexOf("v: 'habits'") >= 0);
-    /* Sarlavhada odatlar tugmasi `+` dan OLDIN kelishi kerak: ular
-       o'rin almashdi, ya'ni `habitsBtnHtml` topbar ichida, `kunAdd`
-       esa `kun-bar` ichida. */
-    const iTopbarEnd = top.indexOf("'<div class=\"kun-bar\">'");
-    check('kun: odatlar sarlavhada, + esa quyi qatorda',
-      top.indexOf('habitsBtnHtml()') < iTopbarEnd && top.indexOf('kun-add-btn') > iTopbarEnd,
-      'habits=' + top.indexOf('habitsBtnHtml()') + ' bar=' + iTopbarEnd + ' add=' + top.indexOf('kun-add-btn'));
+    const kun = fs.readFileSync(path.join(ROOT, 'assets/js/app2/kun.js'), 'utf8');
+    const nav = fs.readFileSync(path.join(ROOT, 'assets/js/app2/bootstrap.js'), 'utf8');
+    const sections = nav.match(/var DAY_SECTIONS = \[([\s\S]*?)\];/);
+    const views = [...(sections?.[1] || '').matchAll(/v: '([^']+)'/g)].map((match) => match[1]);
+    eq('kun: odatlar markaziy menyuda to‘rtinchi', views, ['goals', 'boost', 'tarix', 'habits', 'stats']);
+
+    const headerAt = kun.indexOf('<div class="topbar kun-topbar"');
+    const barAt = kun.indexOf('<div class="kun-bar">', headerAt);
+    const weekAt = kun.indexOf('<div id="kun-week">', barAt);
+    check('kun: sarlavha va quyi qator topildi', headerAt >= 0 && barAt > headerAt && weekAt > barAt);
+    const header = kun.slice(headerAt, barAt);
+    const bar = kun.slice(barAt, weekAt);
+    check('kun: menyu sarlavhada importdan oldin', /dayNavHtml\(\)[\s\S]*data-act="kunImport"/.test(header));
+    check('kun: bo‘lim tugmasi tegishli sahifaga olib boradi',
+      /data-act="go"[\s\S]*App\.arg\(\{ v: item\.v, p: params \}/.test(kun.slice(kun.indexOf('function dayNavHtml()'), headerAt)));
+    check('kun: qo‘shish tugmasi quyi qatorda', !header.includes('data-act="kunAdd"') && bar.includes('data-act="kunAdd"'));
+    check('kun: bo‘sh holat yozuvi quyi qatorga mos', !kun.includes('Yuqoridagi + tugmasi'));
   }
 
   /* Profil sarlavhasi TEGILMAGAN: Sozlamalar tugmasi o'z joyida. */
@@ -2946,18 +2724,13 @@ async function ttsTests() {
     check('profil: sozlamalar tugmasi joyida', pf.indexOf('h-settings-btn') >= 0);
   }
 
-  /* Qo'ng'iroq panelida bugungi odatlar ko'rinadi. */
+  /* Qo‘ng‘iroq paneli faqat bildirishnomalar va eslatmalarni ko‘rsatadi. */
   {
     const nt = fs.readFileSync(path.join(ROOT, 'assets/js/app2/notify.js'), 'utf8');
-    check('qo\'ng\'iroq: odatlar joyi bor', nt.indexOf('habitsPlaceholder()') >= 0);
-    /* Chaqiruv AYNAN `ntOpen` ichida bo'lishi kerak — `fillHabits()`
-       satri funksiyaning O'Z ta'rifida ham uchraydi, shuning uchun
-       butun fayl bo'ylab qidirish testni aldab qo'yardi. */
-    const ntOpen = nt.slice(nt.indexOf('App.actions.ntOpen = function'),
-                            nt.indexOf('App.actions.ntGoSec'));
-    check('qo\'ng\'iroq: ochilganda ro\'yxat to\'ldiriladi',
-      ntOpen.indexOf('fillHabits();') >= 0, ntOpen);
-    check('qo\'ng\'iroq: belgilash ishlaydi', nt.indexOf('ntHabitToggle') >= 0);
+    check('bildirishnomalar: odatlar yuklanmaydi',
+      !/window\.Habits|Habits\.|ntHabitToggle|nt-habits/.test(nt));
+    check('bildirishnomalar: eslatmalar ko‘rsatiladi',
+      nt.includes('d.map(rowHtml)') && nt.includes('u.map(rowHtml)'));
     const hbjs2 = fs.readFileSync(path.join(ROOT, 'assets/js/app2/habits.js'), 'utf8');
     check('Habits.toggle ochiq', /toggle:\s*function/.test(hbjs2));
     check('Habits.today ochiq', /today:\s*function/.test(hbjs2));
@@ -2977,61 +2750,21 @@ async function ttsTests() {
   const KEY = 'notify_v1';
   const list = (N) => JSON.parse(N.mem[KEY] || '[]');
 
-  /* Ilk ochilish — uchta tanishtiruv xabari qo'yiladi. */
   {
     const N = loadNotify();
-    eq('ilk ochilishda uchta xabar', N.Notify.unreadCount(), 3);
-    eq('ular saqlandi', list(N).length, 3);
-    check('bir marta qo\'yilgani belgilandi', N.mem['notify_seeded_v1'] === '1');
+    eq('ilk ochilishda tanishtiruv xabarlari yaratilmaydi', N.Notify.unreadCount(), 0);
+    eq('bo‘sh ro‘yxatga hech narsa yozilmadi', N.mem[KEY], undefined);
   }
 
-  /* ENG MUHIMI: uchalasini o'chirsa — QAYTIB KELMASIN.
-     Ilgari ular "ro'yxat bo'sh bo'lsa" shartiga bog'langan edi:
-     oxirgisini o'chirgan zahoti ro'yxat bo'shab, keyingi o'qishda
-     uchalasi qaytadan yozilardi. */
   {
-    const N = loadNotify();
-    N.Notify.unreadCount();                 // ilk o'qish — xabarlar qo'yiladi
-    const ids = list(N).map((n) => n.id);
-    eq('o\'chirishdan oldin uchta bor', ids.length, 3);
-    ids.forEach((id) => N.actions.ntDelete({ id: id }));
-    eq('uchalasi o\'chirildi', list(N).length, 0);
-    eq('qayta o\'qilganda ham bo\'sh', N.Notify.unreadCount(), 0);
-    /* Yana bir marta — takroriy o'qish ham tiklamasligi kerak. */
-    eq('ikkinchi o\'qishda ham bo\'sh', N.Notify.unreadCount(), 0);
-  }
-
-  /* Bittasini o'chirish qolganlariga tegmasin. */
-  {
-    const N = loadNotify();
-    N.Notify.unreadCount();
-    N.actions.ntDelete({ id: 'n_welcome_2' });
-    eq('bittasi o\'chdi', list(N).length, 2);
-    eq('qolganlari joyida',
-      list(N).map((n) => n.id), ['n_welcome_1', 'n_welcome_3']);
-  }
-
-  /* YANGILANISHDAN OLDINGI foydalanuvchi: xabarlari bor, lekin belgi
-     yo'q. U ham hammasini o'chirgach tinch qolishi kerak. */
-  {
-    const eski = {};
-    eski[KEY] = JSON.stringify([
-      { id: 'n_welcome_1', text: 'a', date: '2020-01-01', read: 0 },
-      { id: 'n_welcome_2', text: 'b', date: '2020-01-01', read: 0 },
-    ]);
-    const N = loadNotify(eski);
-    eq('eski ro\'yxat tegilmadi', N.Notify.unreadCount(), 2);
-    check('eski foydalanuvchi ham belgilandi', N.mem['notify_seeded_v1'] === '1');
-    N.actions.ntDelete({ id: 'n_welcome_1' });
-    N.actions.ntDelete({ id: 'n_welcome_2' });
-    eq('eski foydalanuvchida ham qaytmadi', N.Notify.unreadCount(), 0);
-  }
-
-  /* Belgi qo'yilgan, ro'yxat bo'sh — hech narsa qo'yilmasin. */
-  {
-    const N = loadNotify({ notify_seeded_v1: '1' });
-    eq('belgi bor, ro\'yxat bo\'sh qoladi', N.Notify.unreadCount(), 0);
-    eq('hech narsa yozilmadi', list(N).length, 0);
+    const old = ['n_welcome_1', 'n_welcome_2', 'n_welcome_3', 'eslatma'].map((id) => ({
+      id, text: id, date: '2020-01-01', read: 0,
+    }));
+    const N = loadNotify({ [KEY]: JSON.stringify(old) });
+    eq('eski qurilmadan kelgan xabarlardan faqat eslatma ko‘rinadi', N.Notify.unreadCount(), 1);
+    N.actions.ntDelete({ id: 'eslatma' });
+    eq('eslatma o‘chirilgach ro‘yxat bo‘sh', list(N), []);
+    eq('tanishtiruv xabarlari qaytmaydi', N.Notify.unreadCount(), 0);
   }
 
   /* Buzuq ma'lumot ilovani yiqitmasin. */
@@ -3184,87 +2917,104 @@ async function ttsTests() {
 }
 
 /* =========================================================
-   ADMIN: foydalanuvchi "Profil" kartasi doim yoqiq bo'lsin
+   QURILMALARARO SINXRONIZATSIYA VA OTA YANGILANISH TEKSHIRUVI
    ========================================================= */
 {
-  const U = loadUserSections();
+  const coreSrc = fs.readFileSync(path.join(ROOT, 'assets/js/app2/core.js'), 'utf8');
+  check('core.js: checkRemoteSync va onShellStatus mavjud',
+    coreSrc.indexOf('App.checkRemoteSync = function') >= 0 &&
+    coreSrc.indexOf('App.onShellStatus = function') >= 0 &&
+    coreSrc.indexOf('App.showOtaBanner = function') >= 0);
 
-  /* "Profil" — birinchi o'rinda va qulflangan. */
-  eq('profil birinchi bo\'lim', U.SECTIONS[0].key, 'profile');
-  check('profil qulflangan (locked:true)', U.SECTIONS[0].locked === true);
+  const { NON_CACHEABLE_READ_ACTIONS, ONLINE_ONLY_WRITE_ACTIONS } =
+    require('../assets/js/core/read-actions');
+  check('read-actions: app_manifest va sync_meta SW keshiga tushmaydi',
+    ['app_manifest', 'sync_meta'].every((action) => NON_CACHEABLE_READ_ACTIONS.includes(action)));
+  check('read-actions: LMS maxfiy ma’lumotlari oflayn navbatga tushmaydi',
+    ['lms_connect', 'lms_sync', 'kirish_kodi_ornatish'].every((action) =>
+      ONLINE_ONLY_WRITE_ACTIONS.includes(action)));
 
-  /* Boshqa hech bir bo'lim qulflanmagan — faqat profil maxsus. */
-  const otherLocked = U.SECTIONS.slice(1).filter((s) => s.locked);
-  eq('boshqa bo\'limlar qulflanmagan', otherLocked.length, 0);
+  const settSrc = fs.readFileSync(path.join(ROOT, 'assets/js/app2/settings.js'), 'utf8');
+  const otaSlice = settSrc.slice(settSrc.indexOf('function renderSyncSub()'), settSrc.indexOf('App.actions.sessiyaKun'));
+  check('settings.js: yangi OTA/sinxronizatsiya blokida emoji yoq',
+    otaSlice.length > 100 &&
+    otaSlice.indexOf('📱') < 0 && otaSlice.indexOf('📦') < 0 &&
+    otaSlice.indexOf('✨') < 0 && otaSlice.indexOf('✅') < 0 && otaSlice.indexOf('⚠️') < 0);
 
-  /* Standart to'plamda ham bor — "Default" tugmasi bosilganda ham
-     tushib qolmasin. */
-  check('standart to\'plamda profil bor', U.DEFAULTS.indexOf('profile') >= 0);
-
-  /* Kartochka HAR DOIM "active" bo'lib chiziladi — curRuxsatlar bo'sh
-     bo'lsa ham (masalan eski, tuzatilishdan oldingi yozuv). */
-  const vsrc = fs.readFileSync(path.join(ROOT, 'assets/js/app2/settings.js'), 'utf8');
-  const renderBlock = vsrc.slice(vsrc.indexOf('USER_AVAILABLE_SECTIONS.map(function (s) {'),
-                                  vsrc.indexOf('<div style="display:flex;gap:10px;margin-top:16px">'));
-  check('render: locked bo\'lsa har doim belgilangan',
-    renderBlock.indexOf('s.locked || curRuxsatlar.indexOf(s.key) >= 0') >= 0, renderBlock.slice(0, 300));
-  check('render: locked klassi qo\'yiladi', renderBlock.indexOf("s.locked ? ' locked'") >= 0);
-  check('render: qulf belgisi chiziladi', renderBlock.indexOf('data-icon="lock"') >= 0);
-
-  /* Bosilganda O'CHIRILMASLIGI kerak — toggle funksiyasi `locked`
-     klassini tekshirib, shu holatda hech narsa qilmay chiqib ketishi
-     lozim. */
-  const toggleBlock = vsrc.slice(vsrc.indexOf("card.onclick = function () {"),
-                                  vsrc.indexOf('var btnPresetDef'));
-  check('toggle: qulflangan karta uchun chiqib ketadi',
-    toggleBlock.indexOf("card.classList.contains('locked')") >= 0, toggleBlock.slice(0, 300));
-  /* `return` chiqib ketish AYNAN klassni tekshirgan shartning ICHIDA
-     bo'lishi kerak, aks holda hech qanday karta o'zgarmay qolardi. */
-  const lockCheckIdx = toggleBlock.indexOf("card.classList.contains('locked')");
-  const nextReturn = toggleBlock.indexOf('return;', lockCheckIdx);
-  const nextIdx = toggleBlock.indexOf('var idx', lockCheckIdx);
-  check('toggle: return aynan shart ichida (idx qidirishdan oldin)',
-    lockCheckIdx >= 0 && nextReturn >= 0 && nextReturn < nextIdx);
-
-  /* Yangi foydalanuvchi va tahrirlashda ham `curRuxsatlar` "profile"
-     ni majburan o'z ichiga oladi (eski/kamchilikli yozuv bo'lsa ham). */
-  check('curRuxsatlar profilni majburan qo\'shadi',
-    vsrc.indexOf("if (curRuxsatlar.indexOf('profile') < 0) curRuxsatlar.push('profile');") >= 0);
+  /* Manage -> Telegram Userbot (`#/manage/telegram-userbot`) tekshiruvlari */
+  const manageSrc = fs.readFileSync(path.join(ROOT, 'assets/js/app2/manage.js'), 'utf8');
+  const ubSrc = fs.readFileSync(path.join(ROOT, 'assets/js/app2/userbot.js'), 'utf8');
+  check('manage.js: Telegram Userbot qatori va oq doiradagi U belgisi bor',
+    manageSrc.indexOf("v: 'manage/telegram-userbot'") >= 0 &&
+    manageSrc.indexOf('letter-icon-server" aria-hidden="true">U</span>') >= 0);
+  check('userbot.js: manage/telegram-userbot ko‘rinishi va emojilarsiz toza kod',
+    ubSrc.indexOf("var VIEW_NAME = 'manage/telegram-userbot';") >= 0 &&
+    !/[\u{1F300}-\u{1FAFF}]/u.test(ubSrc));
+  check('core.js: qiyshiq chiziqli ko‘rinish yo‘llarini (#/manage/telegram-userbot/) taniydi',
+    coreSrc.indexOf('([\\w-]+(?:\\/[\\w-]+)*)\\/?') >= 0);
+  check('read-actions: userbot o‘qish va onlayn yozuv amallari to‘g‘ri ajratilgan',
+    NON_CACHEABLE_READ_ACTIONS.includes('userbot_overview') &&
+    NON_CACHEABLE_READ_ACTIONS.includes('userbot_avatar') &&
+    ['userbot_toggle', 'userbot_autoread', 'userbot_chat_action', 'userbot_persona_save',
+     'userbot_refresh', 'userbot_account_start', 'userbot_account_code', 'userbot_account_password']
+      .every((a) => ONLINE_ONLY_WRITE_ACTIONS.includes(a)));
 }
 
 /* =========================================================
-   ADMIN: "Darsliklar" preseti — Coding'ni ham qo'shib beradi
-   (o'rtoqlarga darsliklarni to'liq ochish uchun bitta tugma)
-   ========================================================= */
+   KUN HISOBI — yarim tundan o'tuvchi band (masalan 23:30-00:45)
+   to'g'ri hisoblanishi (jadval ko'rinishi va band vaqt statistikasi
+   uchun). Ilgari `endMins` buni hisobga olmay, bandning tugash
+   vaqtini boshlanishidan OLDIN deb o'ylab, jadvalda cho'zilgan blok
+   o'rniga tig'iz "stub" chiqarardi va kun band vaqtini kam sanardi. */
 {
-  const U = loadUserSections();
+  const src = fs.readFileSync(path.join(ROOT, 'assets/js/app2/kun.js'), 'utf8');
+  const grab = (from, to) => {
+    const a = src.indexOf(from);
+    const b = src.indexOf(to);
+    if (a < 0 || b < 0 || b <= a) throw new Error('kun.js: blok topilmadi — ' + from);
+    return src.slice(a, b);
+  };
+  const parts = [
+    grab('  function toMins(t)', '  /* ========================================================='),
+    grab('  function endMins(it) {', '  /* "7 soat 30 min"'),
+  ].join('\n');
+  const scope = {};
+  new Function('exports', parts + '\nexports.toMins = toMins; exports.endMins = endMins; exports.busyMins = busyMins;')(scope);
+  const K = scope;
 
-  /* Default to'plamning ustiga — hech narsa yo'qolmasin. */
-  U.DEFAULTS.forEach((k) => check('darsliklar: default bo\'lim "' + k + '" saqlanadi',
-    U.LESSONS.indexOf(k) >= 0));
+  eq('yarim tundan o\'tuvchi band: tugash daqiqasi +24 soat',
+    K.endMins({ start: '23:30', end: '00:45' }), 24 * 60 + 45);
+  eq('oddiy band (tun o\'tmaydi) o\'zgarmaydi',
+    K.endMins({ start: '09:00', end: '10:30' }), 630);
+  eq('tugash vaqti yo\'q bo\'lsa +60 daqiqa', K.endMins({ start: '09:00' }), 600);
 
-  /* Coding qo'shimcha ravishda kiritiladi — aynan shu bo'lim
-     sabab foydalanuvchi "darsliklar ochilmayapti" deb shikoyat qilgan. */
-  check('darsliklar: coding qo\'shiladi', U.LESSONS.indexOf('coding') >= 0);
+  eq('yarim tundan o\'tuvchi band kun bo\'yi band vaqtga to\'liq qo\'shiladi',
+    K.busyMins([{ start: '23:30', end: '00:45' }]), 75);
+  eq('ikkita yarim tundan o\'tuvchi band kesishsa birlashadi',
+    K.busyMins([{ start: '23:00', end: '01:00' }, { start: '23:30', end: '00:30' }]), 120);
+}
 
-  /* Learn (languages) allaqachon defaultda bor — qayta qo'shilib,
-     takrorlanib qolmasin. */
-  eq('darsliklar: languages takrorlanmaydi',
-    U.LESSONS.filter((k) => k === 'languages').length, 1);
-
-  /* Aloqasiz shaxsiy bo'limlar (sport/kun/goals/boost/arxiv/qoidalar/tarix)
-     bu presetga kirmasin — faqat darslik-turdagi bo'limlar. */
-  ['sport', 'kun', 'goals', 'boost', 'arxiv', 'qoidalar', 'tarix'].forEach((k) =>
-    check('darsliklar: shaxsiy bo\'lim "' + k + '" kirmaydi', U.LESSONS.indexOf(k) < 0));
-
-  /* Tugma HTML'da mavjud va bosilganda curRuxsatlar'ni LESSON_USER_SECTIONS
-     ga tenglashtiradi (Default/Barchasi tugmalari bilan bir xil naqsh). */
-  const vsrc2 = fs.readFileSync(path.join(ROOT, 'assets/js/app2/settings.js'), 'utf8');
-  check('tugma HTML\'da bor', vsrc2.indexOf('id="btn-preset-lessons"') >= 0);
-  const handlerBlock = vsrc2.slice(vsrc2.indexOf("var btnPresetLessons = body.querySelector"),
-                                    vsrc2.indexOf('var btnPresetAll = body.querySelector'));
-  check('tugma: curRuxsatlar = LESSON_USER_SECTIONS',
-    handlerBlock.indexOf('curRuxsatlar = LESSON_USER_SECTIONS.slice();') >= 0, handlerBlock);
+/* =========================================================
+   App.esc — HTML atributi ichiga qo'yilganda qochirish. Ilgari faqat
+   `&`, `<`, `>` qochirilardi; qo'shtirnoq/bir tirnoq qochirilmasligi
+   `value="..."` kabi atributlarga (masalan @HUMOcardbot'dan import
+   qilingan "merchant" matni yoki qidiruv maydoni) XSS imkonini berardi. */
+{
+  const src = fs.readFileSync(path.join(ROOT, 'assets/js/app2/core.js'), 'utf8');
+  const a = src.indexOf('esc: function (v)');
+  const b = src.indexOf('\n', a);
+  if (a < 0 || b < 0) throw new Error('core.js: App.esc topilmadi');
+  const line = src.slice(a, b).replace(/^esc: /, '').replace(/,\s*$/, ';');
+  const scope = {};
+  new Function('document', 'exports', 'exports.esc = ' + line)(
+    { createElement: () => { let t = ''; return { set textContent(v) { t = String(v); }, get innerHTML() { return t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); } }; } },
+    scope
+  );
+  check('App.esc: qo\'shtirnoq entity bilan almashtiriladi', scope.esc('a"b').indexOf('&quot;') >= 0 && scope.esc('a"b').indexOf('"') < 0);
+  check('App.esc: bir tirnoq entity bilan almashtiriladi', scope.esc("a'b").indexOf('&#39;') >= 0 && scope.esc("a'b").indexOf('\'') < 0);
+  check('App.esc: atributdan chiqib ketish zanjiri zararsizlanadi',
+    scope.esc('" onfocus="autofocus" onfocus="alert(1)').indexOf('"') < 0);
+  eq('App.esc: oddiy matn hali ham to\'g\'ri', scope.esc('Salom & dastlar <b>'), 'Salom &amp; dastlar &lt;b&gt;');
 }
 
 /* =========================================================

@@ -130,6 +130,7 @@
   }
   function saveSchedule() {
     try { localStorage.setItem(STORE_KEY, JSON.stringify(SCHEDULE)); } catch (e) {}
+    if (window.Notify && Notify.syncKunReminders) Notify.syncKunReminders();
   }
   function loadEvents() {
     try {
@@ -143,6 +144,7 @@
   }
   function saveEvents() {
     try { localStorage.setItem(EVENT_KEY, JSON.stringify(EVENTS)); } catch (e) {}
+    if (window.Notify && Notify.syncKunReminders) Notify.syncKunReminders();
   }
   function ensureLoaded() {
     if (!SCHEDULE) SCHEDULE = loadSchedule();
@@ -154,15 +156,16 @@
      ko'rinmay qolardi. */
   function refreshStores() { SCHEDULE = loadSchedule(); EVENTS = loadEvents(); }
 
-  function isLeftWeekActive() {
-    var today = new Date(); today.setHours(0, 0, 0, 0);
+  function isLeftWeekActive(dateObj) {
+    var d = dateObj ? new Date(dateObj.getTime()) : new Date();
+    d.setHours(0, 0, 0, 0);
     var ref = new Date(REF_WEEK_START); ref.setHours(0, 0, 0, 0);
-    var diffWeeks = Math.floor((today - ref) / (1000 * 60 * 60 * 24 * 7));
-    return diffWeeks % 2 === 0;
+    var diffWeeks = Math.floor((d - ref) / (1000 * 60 * 60 * 24 * 7));
+    return ((diffWeeks % 2) + 2) % 2 === 0;
   }
-  function isLessonActive(lesson) {
+  function isLessonActive(lesson, dateObj) {
     if (!lesson.weekType) return true;
-    var leftActive = isLeftWeekActive();
+    var leftActive = isLeftWeekActive(dateObj);
     return lesson.weekType === 'left' ? leftActive : !leftActive;
   }
   function toMins(t) { var p = String(t || '').split(':'); return (+p[0] || 0) * 60 + (+p[1] || 0); }
@@ -182,7 +185,7 @@
      (bir vaqtda ikki ish bo'lsa ikki marta sanalmasin). */
   function busyMins(items) {
     var iv = items.filter(function (x) { return x.start; })
-      .map(function (x) { return [toMins(x.start), Math.max(toMins(x.start), toMins(x.end || x.start))]; })
+      .map(function (x) { return [toMins(x.start), endMins(x)]; })
       .sort(function (a, b) { return a[0] - b[0]; });
     if (!iv.length) return 0;
     var merged = [iv[0].slice()];
@@ -201,7 +204,6 @@
      ========================================================= */
   /* Shu kun uchun to'silgan (LMS bilan takrorlanadigan) qo'lda kiritilgan
      darslar soni — foydalanuvchiga eslatma ko'rsatish uchun. */
-  var HIDDEN_DUP = 0;
 
   /* `includeInactive` — JADVAL (grid) ko'rinishi uchun: 1/2-hafta almashinib
      turadigan darsning HOZIR faol BO'LMAGAN varianti ham qaytariladi
@@ -213,17 +215,10 @@
     var d = parseKey(dateStr); if (!d) return [];
     var dow = d.getDay(), out = [];
 
-    /* TAKRORLANISHNI TO'SISH — `lmsDup` bayrog'i bo'yicha (markLmsDuplicates
-       izohiga qarang). Bayroq DOIMIY, shuning uchun kanikulda LMS bo'sh
-       bo'lsa ham qo'lda kiritilgan nusxalar chiqib qolmaydi. LMS uzilgan
-       bo'lsa bayroq e'tiborga olinmaydi — jadval to'liq qaytadi. */
-    var lmsOn = lmsConnected();
-
     (SCHEDULE[dow] || []).forEach(function (l, i) {
-      var active = isLessonActive(l);
+      var active = isLessonActive(l, d);
       if (!active && !includeInactive) return;     // 1/2-hafta almashinuvi
       var ki = kindInfo(l.kind), c = lessonCat(l);
-      if (lmsOn && l.lmsDup) { HIDDEN_DUP++; return; }
       out.push({
         src: 'plan', day: dow, idx: i,
         start: l.start, end: l.end, title: l.subject, room: l.room || '',
@@ -252,180 +247,6 @@
     if (l.cat) return l.cat;
     for (var i = 0; i < KINDS.length; i++) if (KINDS[i].k === l.kind) return KINDS[i].cat;
     return guessCat(l.subject || '');
-  }
-
-  /* =========================================================
-     LMS (lms.tuit.uz) darslari — Sozlamalar > Sessiya orqali ulanadi.
-     Server jadvalni saqlab turadi, bu yerda faqat KESHLAB o'qiladi.
-     Qo'lda kiritilgan mashg'ulotlar bilan bir xil ko'rinishda chiqadi.
-     ========================================================= */
-  var LMS_CACHE_KEY = 'lms_schedule_cache_v1';
-  var LMS_CONN_KEY = 'lms_connected_v1';
-  var LMS = { loaded: false, byDate: {}, promise: null };
-
-  function lmsConnected() {
-    try { return localStorage.getItem(LMS_CONN_KEY) === '1'; } catch (e) { return false; }
-  }
-
-  /* Serverdan kelgan jadvalni localStorage'ga ham yozamiz: shu bilan sahifa
-     BIRINCHI chizilishidayoq darslar joyida bo'ladi (aks holda avval qo'lda
-     kiritilganlar, keyin LMS kelib ro'yxat sakrab ketardi) va oflaynda ham
-     ko'rinadi. */
-  function lmsFromCache() {
-    try {
-      var v = JSON.parse(localStorage.getItem(LMS_CACHE_KEY) || 'null');
-      if (v && typeof v === 'object' && !Array.isArray(v)) return v;
-    } catch (e) {}
-    return null;
-  }
-  (function () { var c = lmsFromCache(); if (c) LMS.byDate = c; })();
-
-  window.LmsDay = {
-    clear: function () {
-      LMS = { loaded: false, byDate: {}, promise: null };
-      try { localStorage.removeItem(LMS_CACHE_KEY); } catch (e) {}
-    },
-    ensureLoaded: function () {
-      if (LMS.loaded) return Promise.resolve(LMS.byDate);
-      if (LMS.promise) return LMS.promise;
-      LMS.promise = App.call('lms_schedule').then(function (j) {
-        var by = {};
-        (j.lessons || []).forEach(function (l) { (by[l.date] = by[l.date] || []).push(l); });
-        LMS.byDate = by; LMS.loaded = true; LMS.promise = null;
-        try { localStorage.setItem(LMS_CACHE_KEY, JSON.stringify(by)); } catch (e) {}
-        return by;
-      }).catch(function () {
-        LMS.loaded = true; LMS.promise = null;
-        return LMS.byDate;                       // keshdagisi qoladi (oflayn)
-      });
-      return LMS.promise;
-    },
-    day: function (dateStr) { return LMS.byDate[dateStr] || []; },
-    /* Shu kunda LMS darsi boshlanadigan vaqtlar — takrorlanishni to'sish uchun. */
-    startsOn: function (dateStr) {
-      var set = {};
-      (LMS.byDate[dateStr] || []).forEach(function (l) { set[l.start] = true; });
-      return set;
-    },
-    has: function () {
-      for (var k in LMS.byDate) if (LMS.byDate[k] && LMS.byDate[k].length) return true;
-      return false;
-    },
-    connected: lmsConnected,
-    setConnected: function (v) {
-      try { localStorage.setItem(LMS_CONN_KEY, v ? '1' : '0'); } catch (e) {}
-    }
-  };
-
-  /* LMS ulanganmi — kuniga bir marta emas, bo'limga har kirganda tekshiriladi
-     (arzon so'rov, oflaynda keshdan keladi). */
-  function refreshLmsStatus() {
-    return App.call('lms_status').then(function (st) {
-      LmsDay.setConnected(!!st.connected);
-      return st;
-    }).catch(function () { return null; });
-  }
-
-  /* ==========================================================
-     TAKRORIY DARSLARNI DOIMIY BELGILASH.
-
-     Muammo: qo'lda kiritilgan haftalik jadval HAR HAFTA takrorlanadi, LMS esa
-     ANIQ SANALI darslar beradi. Ilgari takrorlanish "shu kunda LMS'da shu
-     vaqtda dars bormi" degan tekshiruv bilan to'silardi — bu KANIKULDA
-     buzilardi: LMS bo'sh qaytadi, tekshiruv ishlamaydi va qo'lda kiritilgan
-     darslar ta'til kunlarida ham chiqib turardi (dars yo'q bo'lsa ham).
-
-     Yechim: LMS ma'lumoti BOR paytda mos kelgan yozuvga `lmsDup` bayrog'i
-     qo'yiladi va SAQLANADI. Keyin LMS bo'sh bo'lsa ham (kanikul) o'sha
-     yozuvlar ko'rsatilmaydi — chunki ular LMS beradigan darsning nusxasi
-     ekani allaqachon aniqlangan. LMS uzilsa — bayroq e'tiborga olinmaydi va
-     jadval avvalgidek to'liq qaytadi. */
-  /* Fan nomini solishtirish uchun soddalashtirish: qavs ichidagi kod olib
-     tashlanadi va apostrof turlari birxillashtiriladi.
-       "Ehtimollar va statistika (MTH009-1)" -> "ehtimollar va statistika"
-       "Sun’iy intellekt asoslari (M)"       -> "sun'iy intellekt asoslari"
-     Shu bilan qo'lda kiritilgan yozuv LMS'dagi bilan mos kelishi aniqlanadi. */
-  function normSubject(s) {
-    return String(s || '')
-      .replace(/\([^)]*\)/g, ' ')
-      .replace(/[’‘`´]/g, "'")
-      .toLowerCase()
-      .replace(/\s+/g, ' ')
-      .trim();
-  }
-
-  function markLmsDuplicates() {
-    if (!LmsDay.has()) return false;
-    ensureLoaded();
-    var changed = false;
-
-    // LMS beradigan fan NOMLARI (butun jadval bo'yicha) — hafta kunidan
-    // qat'iy nazar. Bu muhim: LMS bir haftalik oyna beradi, qo'lda kiritilgan
-    // jadval esa 6 kunga yoyilgan; faqat vaqt bo'yicha solishtirsak, LMS
-    // qamramagan kundagi nusxa belgilanmay qolardi.
-    var lmsNames = {};
-    Object.keys(LMS.byDate).forEach(function (dt) {
-      (LMS.byDate[dt] || []).forEach(function (l) {
-        var n = normSubject(l.subject);
-        if (n) lmsNames[n] = true;
-      });
-    });
-
-    Object.keys(SCHEDULE).forEach(function (dow) {
-      (SCHEDULE[dow] || []).forEach(function (l) {
-        if ((l.kind || 'dars') !== 'dars' || l.lmsDup) return;
-        if (lmsNames[normSubject(l.subject)]) { l.lmsDup = true; changed = true; }
-      });
-    });
-
-    // Nomi boshqacha yozilgan bo'lsa ham — o'sha kun va o'sha vaqtda LMS darsi
-    // bo'lsa, bu aniq nusxa.
-    Object.keys(LMS.byDate).forEach(function (dt) {
-      var d = parseKey(dt); if (!d) return;
-      var starts = LmsDay.startsOn(dt);
-      (SCHEDULE[d.getDay()] || []).forEach(function (l) {
-        if ((l.kind || 'dars') !== 'dars' || l.lmsDup) return;
-        if (starts[l.start]) { l.lmsDup = true; changed = true; }
-      });
-    });
-
-    if (changed) saveSchedule();
-    return changed;
-  }
-
-  /* Avto-yangilash: kuniga bir marta (sozlamada yoqilgan bo'lsa). Server
-     tomon `auto_sync` bayrog'ini saqlaydi, bu yerda kun kaliti bilan
-     takrorlanmasligi ta'minlanadi. */
-  var AUTO_KEY = 'lms_last_auto_sync';
-  function maybeAutoSync() {
-    var today = todayKey();
-    try { if (localStorage.getItem(AUTO_KEY) === today) return; } catch (e) { return; }
-    App.call('lms_status').then(function (st) {
-      if (!st.connected || !st.auto_sync) return;
-      try { localStorage.setItem(AUTO_KEY, today); } catch (e) {}
-      return App.call('lms_sync', {}).then(function () {
-        LmsDay.clear();
-        return LmsDay.ensureLoaded().then(renderDay);
-      });
-    }).catch(function () {});
-  }
-
-  function lmsItems(dateStr) {
-    var d = parseKey(dateStr);
-    // LMS yozgi ta'tilda (Iyul - 6, Avgust - 7) ham adashib dars qaytarsa, ularni to'sib qolamiz.
-    if (d && (d.getMonth() === 6 || d.getMonth() === 7)) return [];
-
-    /* LMS darslari — hammasi "Dars / kurs" turkumida. Ilgari dars TURIGA
-       (ma'ruza/amaliyot/laboratoriya) qarab turli rang berilardi; endi
-       majburiy darslar bitta rangda, turi matnda ko'rsatiladi. */
-    return LmsDay.day(dateStr).map(function (l) {
-      return {
-        src: 'lms', start: l.start, end: l.end,
-        title: l.subject, room: [l.room, l.stream].filter(Boolean).join(' · '),
-        cat: 'kurs', color: catColor('kurs'), emoji: '📚',
-        kindName: l.type_name || 'Dars', repeatNote: l.type_name || ''
-      };
-    });
   }
 
   /* Boostday rejalarini vaqt chizig'iga aylantiradi.
@@ -502,6 +323,7 @@
   function statusOf(it, isToday) {
     if (!isToday || !it.start) return '';
     var n = nowMins(), s = toMins(it.start), e = it.end ? toMins(it.end) : s + 60;
+    if (e < s) e += 24 * 60; // yarim tundan o'tadigan oraliq (masalan 23:00 - 07:00)
     if (n >= e) return 'past';
     if (n >= s) return 'live';
     return '';
@@ -533,18 +355,15 @@
     if (kunView() === 'grid') renderGrid(); else renderDay();
   }
 
-  /* ODATLAR tugmasi — sarlavhaning o'ng burchagida.
-     Ko'rinishi ataylab MINIMAL va MONOXROM: ingichka halqa + mil.
-     "Har kuni, hozir qilinadigan ish" ma'nosini beradi va yonidagi
-     yuklash tugmasi bilan bir xil og'irlikda turadi. */
-  function habitsBtnHtml() {
-    return '<button class="icon-btn ghost kun-habits-btn" data-act="go" data-arg=\'' +
-      App.arg({ v: 'habits' }) + '\' title="Kunlik odatlar" aria-label="Kunlik odatlar">' +
-      '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" ' +
-      'stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">' +
-      '<circle cx="12" cy="12" r="9"></circle>' +
-      '<path d="M12 7v5l3.2 2"></path>' +
-      '</svg></button>';
+  function dayNavHtml() {
+    var sections = NavConfig.daySections();
+    if (!sections.length) return '';
+    return '<nav class="kun-section-nav" aria-label="Kun hisobi bo‘limlari">' + sections.map(function (item) {
+      var params = item.v === 'habits' ? { from: 'kun' } : undefined;
+      return '<button type="button" data-act="go" data-arg=\'' +
+        App.arg({ v: item.v, p: params }) + '\'><span data-icon="' + item.ic +
+        '" data-icon-size="17" aria-hidden="true"></span><span>' + App.esc(item.n) + '</span></button>';
+    }).join('') + '</nav>';
   }
 
   App.view('kun', {
@@ -564,15 +383,10 @@
       var mode = kunView();
 
       page.innerHTML =
-        '<div class="topbar" style="margin:-16px -15px 12px">' +
+        '<div class="topbar kun-topbar" style="margin:-16px -15px 12px">' +
         '<h1 style="display:flex;align-items:center;gap:6px">Kun hisobi <label style="cursor:pointer;color:var(--accent);display:flex"><span data-icon="calendar" data-icon-size="18"></span><input type="date" style="position:absolute;opacity:0;width:1px;height:1px;overflow:hidden;padding:0;border:0" onchange="App.go(\'kun\', {date: this.value})"></label></h1>' +
-        '<div style="flex:1"></div>' +
-        '<button class="icon-btn ghost" data-act="kunImport" aria-label="Fayldan yuklash" title="Fayldan yuklash"><span data-icon="upload" data-icon-size="19"></span></button>' +
-        /* ODATLAR — har kuni takrorlanadigan ishlar. Ilgari bu joyda
-           "Qo'shish" (+) turardi, lekin u kunda bir marta bosiladi;
-           odatlar esa har kuni ko'riladi. Shuning uchun o'rin
-           almashtirildi: `+` pastdagi qatorga tushdi. */
-        habitsBtnHtml() + '</div>' +
+        dayNavHtml() +
+        '<button class="icon-btn ghost kun-import-btn" data-act="kunImport" aria-label="Rejani fayldan yuklash" title="Rejani fayldan yuklash"><span data-icon="upload" data-icon-size="19"></span></button></div>' +
         /* Bitta ixcham qator: chapda hafta o'qlari, o'ngda rejim tanlagichi
            va qo'shish tugmasi */
         '<div class="kun-bar">' +
@@ -591,13 +405,6 @@
 
       renderWeek();
       renderBody();
-      // Serverdan kelgan manbalar (LMS darslari, Boostday rejalari, sport)
-      // yuklangach vaqt chizig'i qayta chiziladi.
-      Promise.all([LmsDay.ensureLoaded(), refreshLmsStatus()]).then(function () {
-        markLmsDuplicates();
-        renderWeek(); renderBody();
-        maybeAutoSync();
-      });
       if (window.BoostDay) BoostDay.ensureLoaded().then(renderBody).catch(function () {});
       if (window.SportBridge) SportBridge.ensureLoaded().then(renderBody).catch(function () {});
       bindGridResize();
@@ -630,7 +437,7 @@
     var chips = isGrid ? '' :
       '<div class="kun-days">' +
       days.map(function (d) {
-        var k = dkey(d), n = localItems(k).length + lmsItems(k).length + boostItems(k).length;
+        var k = dkey(d), n = localItems(k).length + boostItems(k).length;
         return '<button class="chip-btn' + (k === SEL_DATE ? ' active' : '') + (k === tKey ? ' is-today' : '') +
           '" data-act="kunGo" data-arg=\'' + App.arg({ date: k }) + '\'>' +
           '<b>' + DAY_SHORT[d.getDay()] + '</b><i>' + d.getDate() + '</i>' +
@@ -737,8 +544,7 @@
     var box = App.el('kun-list'); if (!box) return;
     var isToday = SEL_DATE === todayKey();
     var d = parseKey(SEL_DATE);
-    HIDDEN_DUP = 0;
-    var items = sortItems(localItems(SEL_DATE).concat(lmsItems(SEL_DATE), boostItems(SEL_DATE)));
+    var items = sortItems(localItems(SEL_DATE).concat(boostItems(SEL_DATE)));
 
     /* Bosh sahifadan `?open=<bo'lim nomi>` bilan kelingan bo'lsa — o'sha
        bo'limni DARHOL ochiq holda chizamiz (foydalanuvchi qidirib
@@ -752,11 +558,6 @@
       if (wanted) OPEN_PLAN = wanted.planId + '|' + wanted.groupName;
       WANT_OPEN = '';
     }
-    var dupNote = HIDDEN_DUP
-      ? '<div class="kun-note">' + HIDDEN_DUP + ' ta qo\'lda kiritilgan dars LMS bilan takrorlangani uchun ' +
-        'ko\'rsatilmadi. <button class="lib-cr" data-act="kunCleanDup">Butunlay tozalash</button></div>'
-      : '';
-
     var head = '<div class="between" style="margin:2px 0 10px">' +
       '<h2 style="font-size:16px;font-weight:700;margin:0">' + DAY_FULL[d.getDay()] +
       '<span class="muted" style="font-weight:600;font-size:12.5px"> · ' + shortDate(d) + '</span></h2>' +
@@ -767,7 +568,7 @@
     var timed = items.filter(function (x) { return x.start; });
     var untimed = items.filter(function (x) { return !x.start; });
 
-    var html = head + dupNote;
+    var html = head;
     if (!timed.length && !untimed.length) {
       box.innerHTML = html + App.empty({
         icon: 'calendar', title: 'Bu kun bo\'sh',
@@ -940,7 +741,11 @@
     flush();
     return out;
   }
-  function endMins(it) { return it.end ? toMins(it.end) : toMins(it.start) + 60; }
+  function endMins(it) {
+    var s = toMins(it.start), e = it.end ? toMins(it.end) : s + 60;
+    if (e < s) e += 24 * 60;
+    return e;
+  }
 
   /* "7 soat 30 min" — kun sarlavhasidagi umumiy band vaqt */
   function busyLabel(items) {
@@ -983,8 +788,7 @@
     var days = [];
     for (var i = 0; i < 7; i++) {
       var d = addDays(start, i), k = dkey(d);
-      HIDDEN_DUP = 0;
-      var all = sortItems(localItems(k, true).concat(lmsItems(k), boostItems(k)));
+        var all = sortItems(localItems(k, true).concat(boostItems(k)));
       days.push({
         date: k, d: d,
         timed: all.filter(function (x) { return x.start; }),
@@ -1141,7 +945,7 @@
 
   function rowHtml(it, st) {
     var timeCol = it.start
-      ? App.esc(it.start) + '<br><span style="opacity:.65">' + App.esc(it.end || '') + '</span>'
+      ? App.esc(it.start) + '<br><span class="kun-end-time">' + App.esc(it.end || '') + '</span>'
       : '<span style="opacity:.55">—</span>';
 
     var isBoost = it.src === 'boost' || it.src === 'boost_group';
@@ -1200,7 +1004,7 @@
   App.actions.kunToggleTask = function (a) {
     if (!window.BoostDay) return;
     BoostDay.toggle(parseInt(a.id, 10), parseInt(a.index, 10))
-      .then(function () { renderDay(); if (window.Activity) Activity.mark(); })
+      .then(function () { renderBody(); if (window.Activity) Activity.mark(); })
       .catch(function (e) { App.toast('⚠️ ' + e.message); });
   };
   App.actions.kunToggleEvent = function (a) {
@@ -1209,36 +1013,9 @@
     if (!it) return;
     it.done = !it.done;
     saveEvents();
-    renderDay();
+    renderBody();
     if (it.done && window.Activity) Activity.mark();
   };
-  /* LMS bilan takrorlanadigan QO'LDA kiritilgan darslarni butunlay o'chiradi.
-     Faqat "dars" turidagilar va faqat LMS'da mos vaqt topilganlari o'chadi —
-     sport/ish/uyqu kabi yozuvlarga tegilmaydi. */
-  App.actions.kunCleanDup = function () {
-    refreshStores();
-    markLmsDuplicates();
-    var victims = [];
-    Object.keys(SCHEDULE).forEach(function (dow) {
-      (SCHEDULE[dow] || []).forEach(function (l) {
-        if (l.lmsDup) victims.push({ dow: +dow, l: l });
-      });
-    });
-    if (!victims.length) { App.toast('Takroriy dars topilmadi'); return; }
-
-    App.confirm(victims.length + ' ta qo\'lda kiritilgan dars o\'chiriladi (LMS ularni o\'zi beradi). ' +
-      'Sport, ish va boshqa yozuvlaringizga tegilmaydi.', function () {
-      victims.forEach(function (v) {
-        var arr = SCHEDULE[v.dow] || [];
-        var i = arr.indexOf(v.l);
-        if (i >= 0) arr.splice(i, 1);
-      });
-      saveSchedule();
-      App.toast('✅ ' + victims.length + ' ta takroriy dars o\'chirildi');
-      App.go('kun', { date: SEL_DATE });
-    }, { danger: true, yes: 'O\'chirish' });
-  };
-
   /* ---------- Mashg'ulot qo'shish / tahrirlash ----------
      Bitta oyna ikkala manbani boshqaradi:
        src='plan'  — haftalik takrorlanuvchi (SCHEDULE[hafta kuni])
@@ -1352,11 +1129,14 @@
         if (rep) item.weekType = rep;
         if (!SCHEDULE[nd]) SCHEDULE[nd] = [];
         SCHEDULE[nd].push(item);
-        // Tanlangan haftadagi shu kunga o'tamiz (sanani yo'qotmasdan)
+        // Joriy haftaning ichida shu hafta kuniga o'tamiz (oldinga sakrab ketmasdan)
         var cur = parseKey(SEL_DATE) || new Date();
-        goDate = dkey(addDays(cur, (nd - cur.getDay() + 7) % 7));
+        var curMonOff = (cur.getDay() + 6) % 7;
+        var ndMonOff = (nd + 6) % 7;
+        goDate = dkey(addDays(cur, ndMonOff - curMonOff));
       }
       saveSchedule(); saveEvents();
+      if (window.Notify && Notify.ensureReadyFromGesture) Notify.ensureReadyFromGesture();
       App.closeSheet();
       App.go('kun', { date: goDate });
     };
@@ -2036,6 +1816,10 @@
       '<a href="#" data-act="kunGuide" style="color:var(--accent);text-decoration:underline;font-weight:600">qo\'llanmani yuklab oling</a></i>' +
       '</p>' +
 
+      '<label class="field"><span>Reja qayerga yuborilsin?</span>' +
+      '<select class="select" id="k-chan">' +
+      '<option value="">Boostday bot (Shaxsiy chat — standart)</option>' +
+      '</select></label>' +
       '<label class="field"><span>Reja qanday yozilsin?</span>' +
       '<select class="select" id="k-pmode">' +
       '<option value="replace">O\'sha kunlardagi rejani almashtirish</option>' +
@@ -2054,6 +1838,17 @@
 
     var sh = App.sheet(html, { title: 'Fayldan yuklash', cls: 'wide-sheet' });
     App.icons(sh);
+
+    if (window.BoostDay && BoostDay.listChannels) {
+      BoostDay.listChannels().then(function (chans) {
+        var sel = sh.querySelector('#k-chan');
+        if (!sel || !chans || !chans.length) return;
+        sel.innerHTML = chans.map(function (c, idx) {
+          var lbl = c.channel_name + (c.is_self_chat ? ' (Standart)' : '');
+          return '<option value="' + App.esc(c.channel_id) + '"' + (idx === 0 ? ' selected' : '') + '>' + App.esc(lbl) + '</option>';
+        }).join('');
+      });
+    }
 
     var fileEl = sh.querySelector('#k-file');
     var info = sh.querySelector('#k-finfo');
@@ -2090,6 +1885,8 @@
       if (!plan.stats.tasks && !sched.stats.total && !habits.stats.total) {
         return App.toast('Hech narsa topilmadi — formatni tekshiring');
       }
+      var chanSel = sh.querySelector('#k-chan');
+      var targetChanId = chanSel ? chanSel.value : '';
       var planMode = sh.querySelector('#k-pmode').value;
       var schedMode = sh.querySelector('#k-mode').value;
       var linkSport = sh.querySelector('#k-sport').checked;
@@ -2116,8 +1913,9 @@
       }
 
       App.confirm(msg.join('\n'), function () {
+        if (window.Notify && Notify.ensureReadyFromGesture) Notify.ensureReadyFromGesture();
         App.closeSheet();
-        runImport(plan, sched, planMode, schedMode, linkSport, habits);
+        runImport(plan, sched, planMode, schedMode, linkSport, habits, targetChanId);
       }, { yes: 'Qo\'shish', title: 'Tasdiqlang' });
     };
   };
@@ -2160,7 +1958,7 @@
     }).catch(function () { return 0; });
   }
 
-  function runImport(plan, sched, planMode, schedMode, linkSport, habits) {
+  function runImport(plan, sched, planMode, schedMode, linkSport, habits, targetChanId) {
     /* 0) Odatlar — bot bazasiga. Reja/jadvaldan MUSTAQIL: fayl faqat
        odatlardan iborat bo'lsa ham qo'shiladi. */
     var habitsDone = importHabits(habits);
@@ -2210,7 +2008,7 @@
     plan.days.forEach(function (d) {
       chain = chain.then(function () {
         if (failed) return;
-        return BoostPush.pushDayPlan('kun', d.date, DAY_FULL[d.dow] + ' — kun rejasi', d.groups, { mode: planMode })
+        return BoostPush.pushDayPlan('kun', d.date, DAY_FULL[d.dow] + ' — kun rejasi', d.groups, { mode: planMode, channelId: targetChanId || '' })
           .then(function () { okDays++; })
           .catch(function (e) { failed = e; });
       });
@@ -2228,80 +2026,12 @@
     });
   }
 
-  /* Tashqi modullar uchun (bosh sahifa "Bugungi reja" bloki).
-     Jadval kun.js ichida yopiq bo'lgani uchun kichik API ochamiz — home.js
-     localStorage'ni o'zi o'qib, standart jadvalni bilmay qolmasin.
-     `dayLessons` endi haftalik jadval + o'sha sanadagi bir martalik
-     voqealarni birga qaytaradi (bosh sahifada ham butun kun ko'rinsin). */
-  /* ---------- Qo'lda kiritish (Kun hisobi UI) ---------- */
-  App.actions.kunAdd = function () {
-    var d = parseKey(SEL_DATE) || new Date();
-    
-    var html =
-      '<label class="field"><span>Sarlavha (Nomi)</span><input type="text" id="k-add-title" class="input" placeholder="Masalan: Ingliz tili kursi yoki Ish"></label>' +
-      '<div style="display:flex;gap:10px">' +
-        '<label class="field" style="flex:1"><span>Boshlanish</span><input type="time" id="k-add-start" class="input"></label>' +
-        '<label class="field" style="flex:1"><span>Tugash</span><input type="time" id="k-add-end" class="input"></label>' +
-      '</div>' +
-      '<label class="field"><span>Turi</span><select id="k-add-kind" class="input">' +
-        KINDS.map(function(k) { return '<option value="' + k.k + '">' + k.e + ' ' + k.n + '</option>'; }).join('') +
-      '</select></label>' +
-      '<label class="field"><span>Turkum (rangni shu belgilaydi)</span><select id="k-add-cat" class="input">' +
-        CATS.map(function(c) { return '<option value="' + c.id + '">' + c.e + ' ' + c.n + '</option>'; }).join('') +
-      '</select></label>' +
-      '<label class="field"><span>Xona yoki Manzil (ixtiyoriy)</span><input type="text" id="k-add-room" class="input"></label>' +
-      '<label class="field"><span>Takrorlanish</span><select id="k-add-rep" class="input">' +
-        '<option value="plan">Haftalik (' + DAY_FULL[d.getDay()] + ' kunlari takrorlanadi)</option>' +
-        '<option value="event">Bir martalik (faqat shu sana uchun)</option>' +
-      '</select></label>' +
-      '<button class="btn" id="k-add-save" style="margin-top:10px">Saqlash</button>';
-      
-    var sh = App.sheet(html, { title: 'Mashg\'ulot qo\'shish' });
-
-    // Tur tanlanganda turkum ham o'sha turnikiga o'tadi
-    sh.querySelector('#k-add-kind').onchange = function () {
-      sh.querySelector('#k-add-cat').value = kindInfo(this.value).cat;
-    };
-
-    sh.querySelector('#k-add-save').onclick = function () {
-      var t = sh.querySelector('#k-add-title').value.trim();
-      var st = sh.querySelector('#k-add-start').value;
-      var en = sh.querySelector('#k-add-end').value;
-      var ki = sh.querySelector('#k-add-kind').value;
-      var rm = sh.querySelector('#k-add-room').value.trim();
-      var rep = sh.querySelector('#k-add-rep').value;
-
-      if (!t) return App.toast('Sarlavha yozish majburiy');
-      if (!st) return App.toast('Boshlanish vaqtini kiriting');
-
-      var obj = { subject: t, kind: ki, cat: sh.querySelector('#k-add-cat').value, room: rm };
-      if (st) obj.start = st;
-      if (en) obj.end = en;
-      
-      if (rep === 'plan') {
-        var dow = d.getDay();
-        if (!SCHEDULE[dow]) SCHEDULE[dow] = [];
-        SCHEDULE[dow].push(obj);
-        saveSchedule();
-      } else {
-        var k = dkey(d);
-        if (!EVENTS[k]) EVENTS[k] = [];
-        EVENTS[k].push(obj);
-        saveEvents();
-      }
-      
-      App.closeSheet();
-      App.toast('✅ Muvaffaqiyatli qo\'shildi');
-      App.reload();
-    };
-  };
-
   window.Kun = {
     dayLessons: function (dayIdx) {
       refreshStores();
       var d = new Date();
       if (dayIdx !== undefined) d = addDays(d, (dayIdx - d.getDay() + 7) % 7);
-      return sortItems(localItems(dkey(d)).concat(lmsItems(dkey(d)))).map(function (x) {
+      return sortItems(localItems(dkey(d))).map(function (x) {
         return { start: x.start, end: x.end, subject: (x.emoji ? x.emoji + ' ' : '') + x.title, room: x.room, color: x.color, done: !!x.done };
       });
     },
@@ -2310,7 +2040,7 @@
       refreshStores();
       var k = dateStr || todayKey();
       var boot = window.BoostDay ? BoostDay.ensureLoaded() : Promise.resolve();
-      return boot.then(function () { return sortItems(localItems(k).concat(lmsItems(k), boostItems(k))); });
+      return boot.then(function () { return sortItems(localItems(k).concat(boostItems(k))); });
     },
     dayLabel: function (dayIdx) {
       return DAY_FULL[dayIdx === undefined ? new Date().getDay() : dayIdx];
