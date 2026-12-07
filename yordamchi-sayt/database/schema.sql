@@ -689,7 +689,7 @@ CREATE TABLE IF NOT EXISTS media_folders (
     name VARCHAR(191) NOT NULL,
     sort_order INT NOT NULL DEFAULT 0,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    CONSTRAINT chk_media_folders_section CHECK (section IN ('image', 'audio', 'video'))
+    CONSTRAINT chk_media_folders_section CHECK (section IN ('image', 'audio', 'video', 'documents', 'records'))
 );
 
 CREATE INDEX IF NOT EXISTS idx_media_folders_owner ON media_folders (owner_type, owner_key, section, sort_order);
@@ -698,7 +698,7 @@ CREATE TABLE IF NOT EXISTS media_files (
     id BIGSERIAL PRIMARY KEY,
     owner_type VARCHAR(32) NOT NULL,
     owner_key VARCHAR(191) NOT NULL,
-    folder_id BIGINT NOT NULL,
+    folder_id BIGINT NULL,
     section VARCHAR(16) NOT NULL,
     original_name VARCHAR(255) NOT NULL,
     file_path VARCHAR(500) NOT NULL,
