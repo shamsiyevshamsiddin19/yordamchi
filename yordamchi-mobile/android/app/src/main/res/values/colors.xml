@@ -1,4 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ic_launcher_background">#0F1216</color>
+    <color name="brand_launch_background">#F4F6F9</color>
+    <color name="brand_launch_ink">#111111</color>
+    <color name="w_bg">#F2FFFFFF</color>
+    <color name="w_fg">#111111</color>
+    <color name="w_hint">#6B7280</color>
+    <color name="w_line">#E5E7EB</color>
+    <color name="w_accent">#2563EB</color>
 </resources>

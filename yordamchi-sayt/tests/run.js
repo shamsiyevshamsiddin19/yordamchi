@@ -1387,7 +1387,7 @@ async function offlineQueueTests() {
 
     // Barcha guruhlarga ruxsati bor foydalanuvchi HAMMA ekranni ocha olsin.
     const HAMMA_GURUH = ['home', 'languages', 'fanlar', 'stats', 'kun', 'sport',
-      'coding', 'tools', 'manage', 'goals', 'tarix', 'boost', 'arxiv', 'qoidalar', 'profile', 'settings'];
+      'coding', 'tools', 'manage', 'goals', 'tarix', 'boost', 'arxiv', 'qoidalar', 'profile', 'settings', 'media'];
     const P = loadAuthPerms();
     P.A.user = { role: 'user', ruxsatlar: HAMMA_GURUH };
     const yopiq = [...views].filter((v) => !P.A.isAllowed(v)).sort();
@@ -1452,9 +1452,111 @@ async function offlineQueueTests() {
    ========================================================= */
 {
   const prof = fs.readFileSync(path.join(ROOT, 'assets/js/app2/profile.js'), 'utf8');
-  check('profil: sozlamalar tugmasi har doim bor', prof.indexOf('{"v":"settings"}') >= 0 && prof.indexOf('h-settings-btn') >= 0);
+  /* Profil sarlavhasi — oddiy "< Profil". Salomlashuv, qo'ng'iroq va
+     Sozlamalar tugmasi ATAYLAB olib tashlangan (foydalanuvchi so'rovi):
+     Sozlamalarga menyudan kiriladi, bildirishnoma esa bosh sahifada. */
+  check('profil: sarlavha "< Profil"', prof.indexOf('prof-back') >= 0 && prof.indexOf('>Profil<') >= 0);
+  check('profil: sozlamalar/qo\'ng\'iroq sarlavhadan olib tashlangan',
+        prof.indexOf('h-settings-btn') < 0 && prof.indexOf('nt-bell-host') < 0);
+  check('profil: kun vaqtlari sahifasiga havola bor', prof.indexOf('"v":"vaqtlar"') >= 0);
   check('profil: ko\'p foydalanuvchi accountSectionHtml olib tashlangan', prof.indexOf('accountSectionHtml') < 0);
   check('profil: eskirgan mening_kodim_ornatish chaqirilmaydi', prof.indexOf('mening_kodim_ornatish') < 0);
+
+  /* Kunlik statistika ko'rsatkichlari: umumiy kun — tishli halqa,
+     bo'limlar — qadamli chiziq (halqa emas). */
+  check('profil: umumiy kun tishli halqa', prof.indexOf('tickRingSvg') >= 0 && prof.indexOf('tick-ring') >= 0);
+  check('profil: bo\'limlar qadamli chiziq', prof.indexOf('function stepBar') >= 0 && prof.indexOf('st-track') >= 0);
+  check('profil: eski halqa yasovchi olib tashlangan', prof.indexOf('function mkRing') < 0);
+
+  /* Kun vaqtlari: quyosh va namoz vaqtlari — hammasi lokal hisob. */
+  {
+    const vq = fs.readFileSync(path.join(ROOT, 'assets/js/app2/vaqtlar.js'), 'utf8');
+    const idx = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+    check('vaqtlar: ko\'rinish ro\'yxatdan o\'tgan', vq.indexOf("App.view('vaqtlar'") >= 0);
+    check('vaqtlar: index.html ga ulangan', idx.indexOf('app2/vaqtlar.js') >= 0);
+    check('vaqtlar: barcha vaqt tartib bilan',
+          ['Bomdod', 'Quyosh chiqishi', 'Peshin', 'Asr', 'Shom', 'Xufton']
+            .every(function (n) { return vq.indexOf("'" + n + "'") >= 0; }));
+    check('vaqtlar: tashqi API ishlatilmaydi', vq.indexOf('fetch(') < 0 && vq.indexOf('App.call') < 0);
+    check('vaqtlar: asr balandligi musbat (hanafiy)', vq.indexOf('-Math.atan(1 /') < 0);
+    const au = fs.readFileSync(path.join(ROOT, 'assets/js/app2/auth.js'), 'utf8');
+    check('vaqtlar: ruxsat xaritasida bor', au.indexOf("vaqtlar: 'profile'") >= 0);
+    check('vaqtlar: kunduz yonida chiqish/botish vaqti ham bor',
+      vq.indexOf('dayRange') >= 0 && vq.indexOf("hhmm(sunT.rise) + ' : ' + hhmm(sunT.set)") >= 0);
+    check('vaqtlar: shafaq bosqichlari bor',
+      ['-18', '-12', '-6', 'Astronomik tong', 'Fuqarolik tongi', 'Oltin soat']
+        .every((t) => vq.indexOf(t) >= 0));
+    check('vaqtlar: oy ma\'lumotlari bor',
+      ['moonTimes', 'moonIllum', 'phaseName', 'Oy yoshi'].every((t) => vq.indexOf(t) >= 0));
+    check('vaqtlar: hozirgi holat jonli yangilanadi', vq.indexOf('paintNow') >= 0);
+    check('vaqtlar: bo\'limlar aynan beshta',
+      (vq.match(/card\('[^']+',/g) || []).length === 5);
+
+  /* Odatlar: eski to'ldirgich o'rniga bosqichli chiziq. */
+  {
+    const hb = fs.readFileSync(path.join(ROOT, 'assets/js/app2/habits.js'), 'utf8');
+    const css = fs.readFileSync(path.join(ROOT, 'assets/css/app.css'), 'utf8');
+    check('odatlar: eski progress bar olib tashlandi',
+      hb.indexOf('hb-bar') < 0 && hb.indexOf('hb-top-n') < 0 && css.indexOf('.hb-bar') < 0);
+    check('odatlar: bosqichli chiziq qo\'yildi',
+      hb.indexOf('st-track') >= 0 && hb.indexOf('st-node') >= 0 && hb.indexOf('st-cursor') >= 0);
+    check('odatlar: tugun ostida VAQT turadi',
+      hb.indexOf("App.esc(t[k].time") >= 0);
+    check('odatlar: har tugun o\'z holatiga qarab yonadi',
+      hb.indexOf("t[i].done ? ' on' : ''") >= 0);
+    check('odatlar: takroriy vaqt qatorlari bor',
+      hb.indexOf('hb-reps') >= 0 && hb.indexOf('slotRowHtml') >= 0 &&
+      hb.indexOf('hb-rep-time') >= 0 && hb.indexOf('hb-rep-mode') >= 0);
+    check('odatlar: "+" tugmasi kunlardan KEYIN turadi',
+      hb.indexOf('hb-rep-mode') < hb.indexOf('data-act-slot="add"'));
+    check('odatlar: eski bitta vaqt maydoni qoldirilmadi',
+      hb.indexOf("#hb-time") < 0 && hb.indexOf("#hb-mode") < 0);
+    check('odatlar: takrorlar ketma-ket saqlanadi',
+      hb.indexOf('queue.reduce') >= 0 && hb.indexOf('startIds') >= 0);
+    check('odatlar: olib tashlangan takror o\'chiriladi',
+      hb.indexOf("keep.indexOf(id) < 0") >= 0);
+  }
+  }
+
+  /* Media kutubxonasi: rasmlar/qo'shiqlar/videolar — papkalar + ilova ichidagi pleer. */
+  {
+    const md = fs.readFileSync(path.join(ROOT, 'assets/js/app2/media.js'), 'utf8');
+    const css = fs.readFileSync(path.join(ROOT, 'assets/css/app.css'), 'utf8');
+    const idx = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+    const au = fs.readFileSync(path.join(ROOT, 'assets/js/app2/auth.js'), 'utf8');
+    const boot = fs.readFileSync(path.join(ROOT, 'assets/js/app2/bootstrap.js'), 'utf8');
+
+    check('media: uchta ko\'rinish ro\'yxatdan o\'tgan',
+      ["App.view('media'", "App.view('media_section'", "App.view('media_folder'"]
+        .every((t) => md.indexOf(t) >= 0));
+    check('media: index.html ga ulangan', idx.indexOf('app2/media.js') >= 0);
+    check('media: navigatsiyaga qo\'shilgan', boot.indexOf("{ v: 'media', n: 'Media'") >= 0);
+    check('media: ruxsat xaritasida bor', au.indexOf("media: 'media'") >= 0);
+    check('media: uch bo\'lim bor (rasm/audio/video)',
+      ['image:', 'audio:', 'video:'].every((t) => md.indexOf(t) >= 0));
+    check('media: papka qo\'shish/o\'chirish/nomlash bor',
+      ['media_add_folder', 'media_rename_folder', 'media_delete_folder']
+        .every((t) => md.indexOf(t) >= 0));
+    check('media: fayl ko\'chirish va o\'chirish bor',
+      ['media_move_file', 'media_delete_file', 'media_rename_file']
+        .every((t) => md.indexOf(t) >= 0));
+    check('media: yuklash multipart orqali ketadi', md.indexOf("App.callForm('media_upload'") >= 0);
+    check('media: rasm ko\'ruvchida svayp va pinch-zoom bor',
+      ['onTouchStart', 'onTouchMove', 'pinch.d0', 'onDbl'].every((t) => md.indexOf(t) >= 0));
+    check('media: video pleer to\'liq ekran boshqaruvlari bilan',
+      ['mlib-vp-seek', 'mlib-vp-full', 'requestFullscreen', 'back10', 'fwd10']
+        .every((t) => md.indexOf(t) >= 0));
+    check('media: audio pleer sahifa almashganda ham davom etadi',
+      md.indexOf('document.body.appendChild(bar)') >= 0 &&
+      md.indexOf("App.go har safar faqat") >= 0);
+    check('media: audio navbat, aralash va takrorlash bor',
+      ['shuffleOn', 'repeatMode', 'mlib-ap-queue'].every((t) => md.indexOf(t) >= 0));
+    check('media: fayl o\'chirilganda ijro to\'xtatiladi',
+      md.indexOf('AudioPlayer.stopIfPlaying(a.id)') >= 0);
+    check('media: CSS uslublari qo\'shilgan',
+      ['.mlib-sec-card', '.mlib-folder-grid', '.mlib-file-grid', '.mlib-iv{', '.mlib-vp{', '.mlib-ab{']
+        .every((t) => css.indexOf(t) >= 0));
+  }
 
   const sett = fs.readFileSync(path.join(ROOT, 'assets/js/app2/settings.js'), 'utf8');
   check('sozlamalar: manageUsers olib tashlangan', sett.indexOf('manageUsers') < 0);
@@ -2719,10 +2821,10 @@ async function ttsTests() {
     check('kun: bo‘sh holat yozuvi quyi qatorga mos', !kun.includes('Yuqoridagi + tugmasi'));
   }
 
-  /* Profil sarlavhasi TEGILMAGAN: Sozlamalar tugmasi o'z joyida. */
+  /* Profil sarlavhasi: ortga tugmasi va sarlavha, boshqa hech narsa. */
   {
     const pf = fs.readFileSync(path.join(ROOT, 'assets/js/app2/profile.js'), 'utf8');
-    check('profil: sozlamalar tugmasi joyida', pf.indexOf('h-settings-btn') >= 0);
+    check('profil: ortga tugmasi joyida', pf.indexOf('data-act="goBack"') >= 0);
   }
 
   /* Qo‘ng‘iroq paneli faqat bildirishnomalar va eslatmalarni ko‘rsatadi. */
@@ -2731,7 +2833,7 @@ async function ttsTests() {
     check('bildirishnomalar: odatlar yuklanmaydi',
       !/window\.Habits|Habits\.|ntHabitToggle|nt-habits/.test(nt));
     check('bildirishnomalar: eslatmalar ko‘rsatiladi',
-      nt.includes('d.map(rowHtml)') && nt.includes('u.map(rowHtml)'));
+      nt.includes('d.forEach(function (n)') && nt.includes('noteItemHtml'));
     const hbjs2 = fs.readFileSync(path.join(ROOT, 'assets/js/app2/habits.js'), 'utf8');
     check('Habits.toggle ochiq', /toggle:\s*function/.test(hbjs2));
     check('Habits.today ochiq', /today:\s*function/.test(hbjs2));

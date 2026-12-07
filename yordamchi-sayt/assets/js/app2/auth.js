@@ -467,7 +467,8 @@
         boost: 'boost', boost_plan: 'boost', boost_stats: 'boost',
         arxiv: 'arxiv', arxiv_doc: 'arxiv',
         qoidalar: 'qoidalar', qoida_doc: 'qoidalar',
-        profile: 'profile',
+        profile: 'profile', vaqtlar: 'profile',
+        media: 'media', media_section: 'media', media_folder: 'media',
         settings: 'settings'
       };
       var mapped = VIEW_GROUP_MAP[view];

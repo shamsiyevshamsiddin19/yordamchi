@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_today_desc">Vaqt, bugungi kirim-chiqim va hozirgi vazifa</string>
+    <string name="w_more">Barchasi</string>
+    <string name="w_ring_desc">Kun bo\'yicha bajarilgan va kechikkan vazifalar</string>
+</resources>

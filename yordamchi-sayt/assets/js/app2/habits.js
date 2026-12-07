@@ -56,17 +56,37 @@
   }
 
   /* ---------- Profildagi kichik halqa ---------- */
+  /* Halqa 100 birlikli viewBox'da chiziladi, haqiqiy o'lchamni CSS beradi.
+     Yoy ko'k gradient bilan, uchida yorug' nuqta — bajarilgan ulush qayerda
+     tugaganini bir qarashda ko'rsatadi. Gradient `id` si HAR SAFAR yangi:
+     sahifada ikkinchi halqa paydo bo'lsa, birinchisining gradienti
+     o'g'irlanib ketmasin. */
+  var GRAD_N = 0;
+
   function ringHtml(st) {
-    var size = 54, stroke = 9;                    // 100 birlikli viewBox
+    var stroke = 9;
     var r = (100 - stroke) / 2, c = 2 * Math.PI * r;
-    var on = Math.max(0, Math.min(100, st.pct)) / 100 * c;
+    var pct = Math.max(0, Math.min(100, st.pct));
+    var on = pct / 100 * c;
+    var gid = 'hbg' + (++GRAD_N);
+    var ang = (pct / 100 * 360 - 90) * Math.PI / 180;
+    var cx = 50 + Math.cos(ang) * r, cy = 50 + Math.sin(ang) * r;
+
     return '<button class="hb-ring" data-act="go" data-arg=\'' + App.arg({ v: 'habits' }) + '\'' +
       ' aria-label="Kunlik odatlar">' +
       '<span class="hb-ring-svg">' +
-      '<svg viewBox="0 0 100 100">' +
-      '<circle cx="50" cy="50" r="' + r + '" fill="none" stroke="var(--border)" stroke-width="' + stroke + '"></circle>' +
-      '<circle cx="50" cy="50" r="' + r + '" fill="none" stroke="var(--teal)" stroke-width="' + stroke +
-      '" stroke-linecap="round" stroke-dasharray="' + on.toFixed(1) + ' ' + c.toFixed(1) + '"></circle>' +
+      '<svg viewBox="0 0 100 100" style="transform:none">' +
+        '<defs><linearGradient id="' + gid + '" x1="0" y1="0" x2="1" y2="1">' +
+          '<stop offset="0" stop-color="#8E86FF"></stop>' +
+          '<stop offset="1" stop-color="#4D49F8"></stop>' +
+        '</linearGradient></defs>' +
+        '<circle class="hb-tr" cx="50" cy="50" r="' + r + '" fill="none" stroke-width="' + stroke + '"></circle>' +
+        '<circle class="hb-on" cx="50" cy="50" r="' + r + '" fill="none" stroke="url(#' + gid + ')"' +
+          ' stroke-width="' + stroke + '" stroke-linecap="round"' +
+          ' stroke-dasharray="' + on.toFixed(1) + ' ' + c.toFixed(1) + '"' +
+          ' transform="rotate(-90 50 50)"></circle>' +
+        (pct > 0 ? '<circle class="hb-cap" cx="' + cx.toFixed(2) + '" cy="' + cy.toFixed(2) +
+          '" r="' + (stroke / 2).toFixed(1) + '"></circle>' : '') +
       '</svg>' +
       '<span class="hb-ring-mid">' + st.pct + '%</span></span>' +
       '<span class="hb-ring-lbl">Odatlar</span>' +
@@ -99,6 +119,48 @@
     }
   });
 
+  /* Bugungi odatlar — bosqichli chiziq.
+     Oddiy to'ldirgich o'rniga: har bir odat chiziqda o'z tuguniga ega,
+     tugun ostida esa odatning VAQTI turadi. Odatlar vazifalardan farqli
+     ravishda ketma-ket bajarilmaydi, shuning uchun har bir tugun o'z
+     `done` holatiga qarab yonadi, oldingilariga emas. */
+  function stepBar(list) {
+    var t = todayItems(list).slice().sort(function (a, b) {
+      return String(a.time || '').localeCompare(String(b.time || ''));
+    });
+    var total = t.length;
+    var done = t.filter(function (x) { return x.done; }).length;
+    var pct = total ? Math.round((done / total) * 100) : 0;
+
+    /* Tugun ko'p bo'lsa chiziq qalashib ketadi — 12 tadan ko'pi
+       chizilmaydi, foiz va nisbat baribir ko'rinib turadi. */
+    var N = (total && total <= 12) ? total : 0;
+    var nodes = '', labels = '';
+    for (var i = 0; i < N; i++) {
+      var left = ((i + 0.5) / N) * 100;
+      nodes += '<i class="st-node' + (t[i].done ? ' on' : '') +
+        '" style="left:' + left.toFixed(3) + '%"></i>';
+    }
+    if (N) {
+      labels = '<div class="st-labels">';
+      for (var k = 0; k < N; k++) {
+        labels += '<span class="st-lb' + (t[k].done ? ' on' : '') + '"' +
+          ' title="' + App.esc(t[k].name || '') + '">' +
+          App.esc(t[k].time || '') + '</span>';
+      }
+      labels += '</div>';
+    }
+
+    return '<div class="st-wrap">' +
+      '<div class="st-top"><b>Bugun bajarildi</b><span>' + done + '/' + total + '</span></div>' +
+      '<div class="st-track">' +
+        '<i class="st-fill" style="width:' + pct + '%"></i>' + nodes +
+        '<i class="st-cursor" style="left:' + pct + '%;--st-sh:' +
+          (pct < 8 ? '0' : pct > 92 ? '-100%' : '-50%') + '"><b>' + pct + '%</b></i>' +
+      '</div>' + labels +
+      '</div>';
+  }
+
   function paint(force) {
     load(force).then(function (list) {
       var box = App.el('hb-body'); if (!box) return;
@@ -111,12 +173,7 @@
         return;
       }
 
-      var st = stat(list);
-      var html =
-        '<div class="hb-top">' +
-        '<div class="hb-top-n"><b>' + st.done + ' / ' + st.total + '</b><span>bugun bajarildi</span></div>' +
-        '<div class="hb-bar"><i style="width:' + st.pct + '%"></i></div>' +
-        '</div>';
+      var html = '<div class="hb-top">' + stepBar(list) + '</div>';
 
       /* Ma'lum rejimlarga TUSHMAGAN odatlar ham chiqishi kerak.
          Ilgari ro'yxat faqat beshta rejim bo'yicha aylanardi: `week_mode`
@@ -180,15 +237,8 @@
     return '<label class="field"><span>Nomi</span>' +
       '<input class="input" id="hb-name" placeholder="Masalan: Tishni yuvish" value="' +
       App.esc(h.name || '') + '"></label>' +
-      '<div class="flex" style="gap:10px">' +
-      '<label class="field" style="flex:1"><span>Vaqti</span>' +
-      '<input class="input" type="time" id="hb-time" value="' + App.esc(h.time || '22:00') + '"></label>' +
-      '<label class="field" style="flex:1.3"><span>Qaysi kunlar</span>' +
-      '<select class="input" id="hb-mode">' +
-      MODE_ORDER.map(function (m) {
-        return '<option value="' + m + '"' + ((h.week_mode || 'everyday') === m ? ' selected' : '') +
-          '>' + MODE_NAME[m] + '</option>';
-      }).join('') + '</select></label></div>' +
+      '<div class="hb-rep-head"><span>Vaqti</span><span>Qaysi kunlar</span></div>' +
+      '<div id="hb-reps"></div>' +
       '<label class="field"><span>Izoh (ixtiyoriy)</span>' +
       '<input class="input" id="hb-note" placeholder="Masalan: maxsus krem surtish" value="' +
       App.esc(h.note || '') + '"></label>' +
@@ -203,9 +253,71 @@
       '<button class="btn" id="hb-save">Saqlash</button>';
   }
 
+  /* Bir odat kun davomida BIR NECHA MARTA takrorlanishi mumkin.
+     Har bir takror — o'z vaqti va o'z kunlari bilan alohida yozuv:
+     shunda ro'yxatda har biri alohida belgilanadi. Formada ular bitta
+     odat sifatida ko'rinadi, "+" tugmasi yangi takror qo'shadi. */
+  function slotRowHtml(sl, i, last) {
+    return '<div class="hb-rep" data-i="' + i + '">' +
+      '<input class="input hb-rep-time" type="time" value="' + App.esc(sl.time || '22:00') + '">' +
+      '<select class="input hb-rep-mode">' +
+      MODE_ORDER.map(function (m) {
+        return '<option value="' + m + '"' + ((sl.week_mode || 'everyday') === m ? ' selected' : '') +
+          '>' + MODE_NAME[m] + '</option>';
+      }).join('') + '</select>' +
+      (last
+        ? '<button type="button" class="hb-rep-btn add" data-act-slot="add" aria-label="Yana vaqt qo\'shish">+</button>'
+        : '<button type="button" class="hb-rep-btn del" data-act-slot="del" aria-label="Olib tashlash">×</button>') +
+      '</div>';
+  }
+
+  function paintSlots(sh, slots) {
+    var box = sh.querySelector('#hb-reps');
+    if (!box) return;
+    box.innerHTML = slots.map(function (sl, i) {
+      return slotRowHtml(sl, i, i === slots.length - 1);
+    }).join('');
+
+    /* Qiymatlar DOM da emas, `slots` da saqlanadi: qator qo'shilganda
+       butun ro'yxat qayta chiziladi va kiritilgan vaqt yo'qolmasligi kerak. */
+    box.querySelectorAll('.hb-rep').forEach(function (row) {
+      var i = +row.getAttribute('data-i');
+      row.querySelector('.hb-rep-time').onchange = function () { slots[i].time = this.value; };
+      row.querySelector('.hb-rep-mode').onchange = function () { slots[i].week_mode = this.value; };
+      var btn = row.querySelector('.hb-rep-btn');
+      btn.onclick = function () {
+        if (btn.getAttribute('data-act-slot') === 'add') {
+          var prev = slots[slots.length - 1] || {};
+          slots.push({ id: 0, time: prev.time || '22:00', week_mode: prev.week_mode || 'everyday' });
+        } else {
+          slots.splice(i, 1);
+        }
+        paintSlots(sh, slots);
+      };
+    });
+  }
+
+  /* Bitta odatning barcha takrorlari — nomi bir xil bo'lgan yozuvlar. */
+  function siblings(h) {
+    if (!h || !h.name) return [];
+    var key = String(h.name).trim().toLowerCase();
+    return (H.items || []).filter(function (x) {
+      return String(x.name || '').trim().toLowerCase() === key;
+    }).sort(function (a, b) {
+      return String(a.time || '').localeCompare(String(b.time || ''));
+    });
+  }
+
   function openForm(h) {
     var sh = App.sheet(formHtml(h), { title: h && h.id ? 'Odatni tahrirlash' : 'Yangi odat' });
     App.icons(sh);
+
+    var sibs = (h && h.id) ? siblings(h) : [];
+    var slots = sibs.length
+      ? sibs.map(function (x) { return { id: x.id, time: x.time, week_mode: x.week_mode || 'everyday' }; })
+      : [{ id: (h && h.id) || 0, time: (h && h.time) || '22:00', week_mode: (h && h.week_mode) || 'everyday' }];
+    var startIds = slots.map(function (sl) { return sl.id; }).filter(Boolean);
+    paintSlots(sh, slots);
 
     sh.querySelectorAll('.hb-rm').forEach(function (b) {
       b.onclick = function () { b.classList.toggle('active'); };
@@ -216,23 +328,63 @@
       if (!name) return App.toast('Nomini kiriting');
       var remind = Array.prototype.slice.call(sh.querySelectorAll('.hb-rm.active'))
         .map(function (b) { return b.getAttribute('data-m'); }).join(',');
-      call('habits_save', {
-        id: (h && h.id) || 0, name: name,
-        time: sh.querySelector('#hb-time').value || '22:00',
-        week_mode: sh.querySelector('#hb-mode').value,
-        note: sh.querySelector('#hb-note').value.trim(),
-        remind: remind
-      }).then(function (j) {
-        H.items = j.habits || H.items;
+      var note = sh.querySelector('#hb-note').value.trim();
+
+      /* `change` hodisasi kelmay qolgan bo'lishi mumkin (masalan vaqt
+         tanlagich ochiq turganda "Saqlash" bosilsa) — qiymatlarni
+         saqlashdan oldin DOM dan qaytadan o'qiymiz. */
+      sh.querySelectorAll('.hb-rep').forEach(function (row) {
+        var i = +row.getAttribute('data-i');
+        if (!slots[i]) return;
+        slots[i].time = row.querySelector('.hb-rep-time').value || slots[i].time;
+        slots[i].week_mode = row.querySelector('.hb-rep-mode').value;
+      });
+
+      /* Har bir takror alohida saqlanadi, formadan olib tashlanganlari
+         esa o'chiriladi. Ketma-ket yuboriladi: server har safar to'liq
+         ro'yxatni qaytaradi va parallel so'rovlar bir-birini bosib
+         ketishi mumkin edi. */
+      var keep = slots.map(function (sl) { return sl.id; }).filter(Boolean);
+      var drop = startIds.filter(function (id) { return keep.indexOf(id) < 0; });
+      var queue = slots.map(function (sl) {
+        return function () {
+          return call('habits_save', {
+            id: sl.id || 0, name: name,
+            time: sl.time || '22:00',
+            week_mode: sl.week_mode || 'everyday',
+            note: note, remind: remind
+          });
+        };
+      }).concat(drop.map(function (id) {
+        return function () { return call('habits_delete', { id: id }); };
+      }));
+
+      queue.reduce(function (p, step) {
+        return p.then(function () {
+          return step().then(function (j) { if (j && j.habits) H.items = j.habits; });
+        });
+      }, Promise.resolve()).then(function () {
         App.closeSheet(); App.toast('✅ Saqlandi'); paint(true);
       }).catch(function (e) { App.toast('⚠️ ' + e.message); });
     };
 
     var del = sh.querySelector('#hb-del');
     if (del) del.onclick = function () {
-      App.confirm('"' + h.name + '" o\'chirilsinmi?', function () {
-        call('habits_delete', { id: h.id }).then(function (j) {
-          H.items = j.habits || H.items;
+      /* Odat bir necha marta takrorlansa, barcha takrorlari birga
+         o'chiriladi — formada ular bitta odat sifatida ko'rinadi. */
+      var ids = slots.map(function (sl) { return sl.id; }).filter(Boolean);
+      if (!ids.length) ids = [h.id];
+      var q = ids.length > 1
+        ? '"' + h.name + '" (' + ids.length + ' ta vaqt) o\'chirilsinmi?'
+        : '"' + h.name + '" o\'chirilsinmi?';
+      App.confirm(q, function () {
+        ids.reduce(function (p, id) {
+          return p.then(function () {
+            return call('habits_delete', { id: id }).then(function (j) {
+              if (j && j.habits) H.items = j.habits;
+            });
+          });
+        }, Promise.resolve()).then(function () {
           App.closeSheet(); App.toast('O\'chirildi'); paint(true);
         }).catch(function (e) { App.toast('⚠️ ' + e.message); });
       });
