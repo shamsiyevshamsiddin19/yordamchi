@@ -5,6 +5,9 @@
   var LANG_LABEL = { english: 'Grammar', russian: 'Grammatika', coding: 'Dasturlash' };
   var BACK_VIEW = { english: 'english', russian: 'russian', coding: 'languages' };
 
+  var DJANGO_LANG = 'lang_1785561197511';
+  var REMOVED_DJANGO_CHAPTER = '02-bob. Aiogram + PostgreSQL bot';
+
   function normLang(v) { return v || 'english'; }
 
   function getLangLabel(v) {
@@ -61,10 +64,11 @@
   }
 
   /* Joriy papka (`cur`) ichidagi bevosita ichki papkalar + bevosita mavzular. */
-  function groupTopics(topics, cur) {
+  function groupTopics(topics, cur, lang) {
     var direct = [], subOrder = [], subCount = {};
     topics.forEach(function (t) {
       var f = (t.folder || '').trim();
+      if (lang === DJANGO_LANG && (f === REMOVED_DJANGO_CHAPTER || f.startsWith(REMOVED_DJANGO_CHAPTER + '/'))) return;
       if (f === cur) { direct.push({ id: t.id, name: t.name, folder: f }); return; }
       var child = childSeg(cur, f);
       if (!child) return;
@@ -288,7 +292,7 @@
       App.call('get_topics', null, { query: 'lang=' + lang }).then(function (j) {
         var box = App.el('topic-list'); if (!box) return;
         var topics = j.topics || [];
-        var g = groupTopics(topics, folder);
+        var g = groupTopics(topics, folder, lang);
 
         if (!g.folders.length && !g.root.length) {
           box.innerHTML = folder
