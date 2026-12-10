@@ -4,6 +4,7 @@
 
   var LANG_LABEL = { english: 'Grammar', russian: 'Grammatika', coding: 'Dasturlash' };
   var BACK_VIEW = { english: 'english', russian: 'russian', coding: 'languages' };
+
   var DJANGO_LANG = 'lang_1785561197511';
   var REMOVED_DJANGO_CHAPTER = '02-bob. Aiogram + PostgreSQL bot';
 
@@ -276,17 +277,14 @@
       var lang = normLang(params.lang);
       var folder = params.folder || '';
       var parent = pathParent(folder);
-      var programmingCourse = !folder && window.LearnCourses && LearnCourses.inProgramming(lang);
-      var backView = folder || programmingCourse ? 'grammar' : getBackView(lang);
-      var backParams = folder ? (parent ? { lang: lang, folder: parent } : { lang: lang })
-        : programmingCourse ? { lang: 'coding' } : null;
+      var backView = folder ? 'grammar' : getBackView(lang);
+      var backParams = folder ? (parent ? { lang: lang, folder: parent } : { lang: lang }) : null;
       var isReadOnly = window.Auth && Auth.isReadOnly && Auth.isReadOnly();
       // Papka ichida bo'lsak, yangi mavzu o'sha papkaga qo'shiladi
       var plusBtn = isReadOnly ? '' : ('<button class="icon-btn ghost" data-act="topicAdd" data-arg=\'' +
         App.arg({ lang: lang, folder: folder }) + '\' style="margin-left:auto"><span data-icon="plus" data-icon-size="20"></span></button>');
-      var programmingRoot = lang === 'coding' && !folder;
-      var otherCourses = programmingRoot && !isReadOnly && window.LearnCourses
-        ? LearnCourses.programmingCards() : '';
+      var otherCourses = lang === 'coding' && !folder && !isReadOnly && window.LearnCourses
+        ? LearnCourses.otherCards() : '';
       page.innerHTML = topbar(folder ? lastSeg(folder) : getLangLabel(lang), backView, backParams, plusBtn) +
         otherCourses + '<div id="topic-list"><div class="load-wrap"><div class="spinner"></div></div></div>';
       App.icons(page);
@@ -295,16 +293,8 @@
         var box = App.el('topic-list'); if (!box) return;
         var topics = j.topics || [];
         var g = groupTopics(topics, folder, lang);
-        if (programmingRoot) {
-          var featuredFolders = otherCourses ? LearnCourses.programmingFolders() : [];
-          g.folders = g.folders.filter(function (f) {
-            var title = splitNum(f.name, 1).title.toLowerCase();
-            return !['judo', 'aiogram', 'fayl formatlari (katta darslik)'].includes(title) && !featuredFolders.includes(f.path);
-          });
-        }
 
         if (!g.folders.length && !g.root.length) {
-          if (otherCourses) { box.innerHTML = ''; return; }
           box.innerHTML = folder
             ? App.empty({ icon: 'book', title: 'Bo\'sh papka', text: 'Tepadagi + tugma bilan mavzu qo\'shing.' })
             : App.empty({ icon: 'book', title: 'Mavzu yo\'q', text: 'Tepadagi + tugma bilan qo\'shing. Papka uchun: "Zamonlar/Present Simple".' });
