@@ -4,7 +4,6 @@
 
   var LANG_LABEL = { english: 'Grammar', russian: 'Grammatika', coding: 'Dasturlash' };
   var BACK_VIEW = { english: 'english', russian: 'russian', coding: 'languages' };
-
   var DJANGO_LANG = 'lang_1785561197511';
   var REMOVED_DJANGO_CHAPTER = '02-bob. Aiogram + PostgreSQL bot';
 
@@ -180,7 +179,7 @@
       '<button class="icon-btn ghost" style="width:34px;height:34px;flex-shrink:0" data-act="topicManage" data-arg=\'' +
       App.arg({ id: t.id, name: t.name, folder: t.folder || '', lang: lang }) + '\'><span data-icon="edit" data-icon-size="15"></span></button>';
 
-    return '<div class="chat-item' + (done ? ' rm-done' : '') + (isNext ? ' rm-next' : '') + '">' +
+    return '<div class="chat-item' + (done ? ' rm-done' : '') + (isNext && lang !== 'russian' ? ' rm-next' : '') + '">' +
       '<button class="chat-row" data-hold="topic" data-hold-key="' + App.esc(String(t.id)) +
         '" data-hold-name="' + App.esc(p.title) + '"' +
         ' data-act="go" data-arg=\'' + App.arg({ v: 'grammar_topic', p: { id: t.id, lang: lang } }) + '\'>' +
@@ -277,14 +276,17 @@
       var lang = normLang(params.lang);
       var folder = params.folder || '';
       var parent = pathParent(folder);
-      var backView = folder ? 'grammar' : getBackView(lang);
-      var backParams = folder ? (parent ? { lang: lang, folder: parent } : { lang: lang }) : null;
+      var programmingCourse = !folder && window.LearnCourses && LearnCourses.inProgramming(lang);
+      var backView = folder || programmingCourse ? 'grammar' : getBackView(lang);
+      var backParams = folder ? (parent ? { lang: lang, folder: parent } : { lang: lang })
+        : programmingCourse ? { lang: 'coding' } : null;
       var isReadOnly = window.Auth && Auth.isReadOnly && Auth.isReadOnly();
       // Papka ichida bo'lsak, yangi mavzu o'sha papkaga qo'shiladi
       var plusBtn = isReadOnly ? '' : ('<button class="icon-btn ghost" data-act="topicAdd" data-arg=\'' +
         App.arg({ lang: lang, folder: folder }) + '\' style="margin-left:auto"><span data-icon="plus" data-icon-size="20"></span></button>');
-      var otherCourses = lang === 'coding' && !folder && !isReadOnly && window.LearnCourses
-        ? LearnCourses.otherCards() : '';
+      var programmingRoot = lang === 'coding' && !folder;
+      var otherCourses = programmingRoot && !isReadOnly && window.LearnCourses
+        ? LearnCourses.programmingCards() : '';
       page.innerHTML = topbar(folder ? lastSeg(folder) : getLangLabel(lang), backView, backParams, plusBtn) +
         otherCourses + '<div id="topic-list"><div class="load-wrap"><div class="spinner"></div></div></div>';
       App.icons(page);
@@ -293,8 +295,16 @@
         var box = App.el('topic-list'); if (!box) return;
         var topics = j.topics || [];
         var g = groupTopics(topics, folder, lang);
+        if (programmingRoot) {
+          var featuredFolders = otherCourses ? LearnCourses.programmingFolders() : [];
+          g.folders = g.folders.filter(function (f) {
+            var title = splitNum(f.name, 1).title.toLowerCase();
+            return !['judo', 'aiogram', 'fayl formatlari (katta darslik)'].includes(title) && !featuredFolders.includes(f.path);
+          });
+        }
 
         if (!g.folders.length && !g.root.length) {
+          if (otherCourses) { box.innerHTML = ''; return; }
           box.innerHTML = folder
             ? App.empty({ icon: 'book', title: 'Bo\'sh papka', text: 'Tepadagi + tugma bilan mavzu qo\'shing.' })
             : App.empty({ icon: 'book', title: 'Mavzu yo\'q', text: 'Tepadagi + tugma bilan qo\'shing. Papka uchun: "Zamonlar/Present Simple".' });
