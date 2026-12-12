@@ -257,15 +257,21 @@
      jadvali faqat shu yerda. */
   window.TechIcon = { find: findIcon, html: iconHtml, color: hashColor };
 
-  var FEATURED_COURSES = [
+  var LEARN_COURSES = [
     { name: 'Python', icon: 'python-original.svg', match: /^python(?:\b|3)/i,
       route: { lang: 'coding', folder: '02. Python Asoslari & Muhit' } },
     { name: 'Django', icon: 'django-original.svg', match: /^django\b/i,
-      route: { lang: 'lang_1785561197511' } },
-    { name: 'Docker', icon: 'docker-original.svg', match: /^docker\b/i,
-      route: { lang: 'lang_1785562058041' } },
-    { name: 'Git && Github', icon: 'git-original.svg', match: /^git(?:\b|hub\b)/i,
-      route: { lang: 'coding', folder: '03. Versiyalar Nazorati (Git)' } }
+      whiteBadge: true, route: { lang: 'lang_1785561197511' } },
+    { name: 'Linux', icon: 'linux-original.svg', match: /^linux\b/i, inProgramming: true,
+      route: { lang: 'lang_1785566000100' } },
+    { name: 'FastAPI', icon: 'fastapi-original.svg', match: /^fast\s*api\b/i, inProgramming: true,
+      route: { lang: 'lang_1785561208734' } },
+    { name: 'PostgreSQL', icon: 'postgresql-original.svg', match: /^(?:postgres(?:ql)?|psql)\b/i, inProgramming: true,
+      route: { lang: 'lang_1785560743374' } },
+    { name: 'Git && GitHub', icon: 'git-original.svg', match: /^git(?:\b|hub\b)/i, inProgramming: true, customId: 'lang_1785565699312',
+      route: { lang: 'coding', folder: '03. Versiyalar Nazorati (Git)' } },
+    { name: 'Docker', icon: 'docker-original.svg', match: /^docker\b/i, inProgramming: true,
+      route: { lang: 'lang_1785562058041' } }
   ];
 
   function learnCourses() {
@@ -279,28 +285,33 @@
       }
     } catch (e) {}
 
-    var selected = new Set();
-    var featured = FEATURED_COURSES.map(function (entry) {
-      var found = courses.find(function (course) { return course.id === entry.route.lang; }) ||
+    return LEARN_COURSES.map(function (entry) {
+      var found = courses.find(function (course) { return course.id === (entry.customId || entry.route.lang); }) ||
         courses.find(function (course) { return entry.match.test(course.name.trim()); });
-      if (found) selected.add(found.id);
-      return { name: entry.name, icon: entry.icon, route: found ? { lang: found.id } : entry.route };
+      return Object.assign({}, entry, { route: found ? { lang: found.id } : entry.route });
     });
+  }
 
-    return {
-      featured: featured,
-      other: courses.filter(function (course) { return !selected.has(course.id); })
-    };
+  function programmingCourses() {
+    return learnCourses().filter(function (course) { return course.inProgramming; });
   }
 
   window.LearnCourses = {
-    featured: function () { return learnCourses().featured; },
+    programming: programmingCourses,
+    restoreButton: restoreButton,
     skills: function (lang) { return LANGUAGE_SKILLS[lang]; },
-    otherCards: function () {
-      var other = learnCourses().other;
-      if (!other.length) return '';
-      return '<div class="list-label">Boshqa darsliklar</div><div class="chat-list">' +
-        other.map(customLangCard).join('') + '</div>';
+    inProgramming: function (lang) {
+      return programmingCourses().some(function (course) {
+        return course.route.lang === lang && !course.route.folder;
+      });
+    },
+    programmingCards: function () {
+      return '<div class="chat-list">' + programmingCourses().map(featuredCard).join('') + '</div>';
+    },
+    programmingFolders: function () {
+      return programmingCourses().filter(function (course) {
+        return course.route.lang === 'coding' && course.route.folder;
+      }).map(function (course) { return course.route.folder; });
     }
   };
 
@@ -312,13 +323,11 @@
       var programming = canManage
         ? langCard('grammar', 'assets/icons/tech/vscode-original.svg', 'Dasturlash',
           'Mavzular va boshqa darsliklar', { lang: 'coding' }) +
-          learnCourses().featured.map(function (course) {
-            return langCard('grammar', DEVICON + course.icon, course.name, 'Darslikni ochish', course.route);
-          }).join('')
+          learnCourses().filter(function (course) { return !course.inProgramming; }).map(featuredCard).join('')
         : '';
 
       page.innerHTML =
-        '<div class="topbar" style="margin:-16px 0 12px"><h1>Learn</h1>' +
+        '<div class="topbar" style="margin:-16px 0 12px"><h1>Learn</h1>' + restoreButton('hub:') +
         '</div><div class="chat-list learn-hub">' +
         langCard('russian', 'assets/icons/tech/flag-ru.png', 'Rus tili', 'Grammatika, lug‘at, o‘qish va tinglash') +
         langCard('english', 'assets/icons/tech/flag-gb.png', 'Ingliz tili', 'Listening, Reading, Grammar, Vocabulary') +
@@ -327,10 +336,75 @@
     }
   });
 
+  var LEARN_ROW_KEY = 'learn_shortcuts_v1';
+
+  function shortcuts() {
+    try { return JSON.parse(localStorage.getItem(LEARN_ROW_KEY)) || {}; } catch (e) { return {}; }
+  }
+
+  function saveShortcut(a, next) {
+    var rows = shortcuts();
+    rows[a.key] = next;
+    localStorage.setItem(LEARN_ROW_KEY, JSON.stringify(rows));
+    App.reload();
+  }
+
+  function shortcutHold(key, name) {
+    return App.learnHold('learnShortcutMenu', { key: key, name: name });
+  }
+
+  function restoreButton(prefix) {
+    var rows = shortcuts();
+    if (!Object.keys(rows).some(function (key) {
+      return key.startsWith(prefix) && rows[key].hidden;
+    })) return '';
+    return '<button class="icon-btn ghost" style="margin-left:auto" aria-label="Yashirilgan qatorlar" ' +
+      'title="Yashirilgan qatorlar" data-act="learnShortcutRestore" data-arg=\'' + App.arg({ prefix: prefix }) +
+      '\'><span data-icon="refresh" data-icon-size="19"></span></button>';
+  }
+
+  App.actions.learnShortcutMenu = function (a) {
+    App.sheet(App.learnActionRow('Tahrirlash', 'edit', 'learnShortcutRename', a) +
+      App.learnActionRow('Ro‘yxatdan olib tashlash', 'trash', 'learnShortcutHide', a, true),
+      { title: a.name, cls: 'learn-actions' });
+  };
+  App.actions.learnShortcutRename = function (a) {
+    App.prompt({ title: 'Tahrirlash', label: 'Yangi nom', value: a.name, ok: 'Saqlash' }, function (name) {
+      saveShortcut(a, { name: name });
+    });
+  };
+  App.actions.learnShortcutHide = function (a) {
+    App.confirm('“' + a.name + '” Learn ro‘yxatidan olib tashlansinmi?', function () {
+      saveShortcut(a, { name: a.name, hidden: true });
+    }, { danger: true, yes: 'Olib tashlash' });
+  };
+  App.actions.learnShortcutRestore = function (a) {
+    var rows = shortcuts();
+    var html = Object.keys(rows).filter(function (key) {
+      return key.startsWith(a.prefix) && rows[key].hidden;
+    }).map(function (key) {
+      return App.learnActionRow(rows[key].name, 'refresh', 'learnShortcutShow', { key: key });
+    }).join('');
+    if (html) App.sheet(html, { title: 'Yashirilgan qatorlar', cls: 'learn-actions' });
+  };
+  App.actions.learnShortcutShow = function (a) {
+    App.closeSheet();
+    saveShortcut(a, { name: shortcuts()[a.key].name });
+  };
+
+  function featuredCard(course) {
+    return langCard('grammar', DEVICON + course.icon, course.name, 'Darslikni ochish', course.route,
+      course.whiteBadge, (course.inProgramming ? 'coding:' : 'hub:') + course.icon);
+  }
+
   /* Built-in tillar uchun karta (data-icon yoki URL rasm bilan) */
   /* Learn hub kartalari ham ko'nikma ro'yxati bilan BIR XIL Telegram-chat
      uslubida (`.chat-*`) — chapda dumaloq rasm, o'ngda nom + izoh. */
-  function langCard(v, ic, n, s, params) {
+  function langCard(v, ic, n, s, params, whiteBadge, key) {
+    key = key || 'hub:' + v;
+    var entry = shortcuts()[key];
+    if (entry && entry.hidden) return '';
+    if (entry) n = entry.name;
     // Rasmmi yoki chiziqli ikonami — KENGAYTMA bo'yicha aniqlanadi.
     // Ilgari 'http' bilan boshlanishiga qaralardi; logolar serverga
     // ko'chirilgach ular lokal yo'lga aylandi va bu tekshiruv buzilardi.
@@ -338,25 +412,11 @@
       ? '<img src="' + ic + ICON_V + '" alt="">'
       : '<span class="chat-av-ic" data-icon="' + ic + '" data-icon-size="22"></span>';
 
-    return '<button class="chat-row" data-act="go" data-arg=\'' + App.arg({ v: v, p: params || {} }) + '\'>' +
-      '<span class="chat-av">' + iconHtml + '</span>' +
+    return '<button class="chat-row"' + shortcutHold(key, n) + ' data-act="go" data-arg=\'' + App.arg({ v: v, p: params || {} }) + '\'>' +
+      '<span class="chat-av"' + (whiteBadge ? ' style="background:#fff"' : '') + '>' + iconHtml + '</span>' +
       '<span class="chat-main">' +
         '<span class="chat-title">' + App.esc(n) + '</span>' +
         '<span class="chat-sub">' + App.esc(s) + '</span>' +
-      '</span>' +
-      '<span class="chat-arrow" data-icon="arrowLeft" data-icon-size="16"></span></button>';
-  }
-
-  /* Custom til — xuddi shu chat uslubi, lekin yonida boshqarish tugmasi bor.
-     Tugma qatorning ICHIDA bo'lolmaydi (button ichida button), shuning uchun
-     ikkalasi `.chat-item` o'ramida yonma-yon turadi. */
-  /* Custom til — xuddi asosiy tillar kabi yagona chat uslubida (`.chat-row` + `.chat-arrow`) */
-  function customLangCard(l) {
-    return '<button class="chat-row" data-act="go" data-arg=\'' + App.arg({ v: 'grammar', p: { lang: l.id } }) + '\'>' +
-      '<span class="chat-av">' + iconHtml(l.name) + '</span>' +
-      '<span class="chat-main">' +
-        '<span class="chat-title">' + App.esc(l.name) + '</span>' +
-        '<span class="chat-sub">Mavzular, testlar va o\'yinlar</span>' +
       '</span>' +
       '<span class="chat-arrow" data-icon="arrowLeft" data-icon-size="16"></span></button>';
   }
@@ -415,31 +475,36 @@
   };
 
   /* ---------- Yordamchi funksiyalar ---------- */
-  function header(title, back) {
+  function header(title, back, right) {
     return '<div class="topbar" style="margin:-16px -15px 12px">' +
       (back ? '<button class="icon-btn ghost" data-act="go" data-arg=\'' + App.arg({ v: back }) + '\'><span data-icon="arrowLeft" data-icon-size="20"></span></button>' : '') +
-      '<h1>' + App.esc(title) + '</h1></div>';
+      '<h1>' + App.esc(title) + '</h1>' + (right || '') + '</div>';
   }
 
   /* Ko'nikma qatorlari Telegram chat ro'yxati uslubida: chapda dumaloq
      rasm, o'ngda nom + qisqa izoh. Rasmlar `assets/img/skills/` da
      LOKAL turadi (oflaynda ham ko'rinsin va tashqi xostga bog'lanib
      qolmasin) — `sk.img` fayl nomining o'zagi. */
-  function skillList(page, title, back, skills) {
-    page.innerHTML = header(title, back) +
+  function skillList(page, title, back, skills, scope) {
+    var rows = shortcuts();
+    page.innerHTML = header(title, back, restoreButton(scope)) +
       '<div class="chat-list">' + skills.map(function (sk) {
+        var key = scope + sk.img;
+        var entry = rows[key];
+        if (entry && entry.hidden) return '';
+        var name = entry ? entry.name : sk.n;
         var soon = !sk.ready;
         var act = soon
           ? 'data-act="skillSoon" data-arg=\'' + App.arg({ n: sk.n }) + '\''
           : 'data-act="go" data-arg=\'' + App.arg({ v: sk.v, p: sk.p || {} }) + '\'';
-        return '<button class="chat-row" ' + act + '>' +
+        return '<button class="chat-row"' + shortcutHold(key, name) + ' ' + act + '>' +
           '<span class="chat-av">' +
             (sk.img
               ? '<img src="assets/img/skills/' + sk.img + '.jpg" alt="" loading="lazy">'
               : '<span class="chat-av-ic" data-icon="' + sk.ic + '" data-icon-size="22"></span>') +
           '</span>' +
           '<span class="chat-main">' +
-            '<span class="chat-title">' + App.esc(sk.n) + '</span>' +
+            '<span class="chat-title">' + App.esc(name) + '</span>' +
             '<span class="chat-sub">' + App.esc(soon ? 'Tez orada' : (sk.d || '')) + '</span>' +
           '</span>' +
           (soon
@@ -483,7 +548,7 @@
   App.view('english', {
     nav: 'languages',
     render: function (page) {
-      skillList(page, 'Ingliz tili', 'languages', LANGUAGE_SKILLS.english);
+      skillList(page, 'Ingliz tili', 'languages', LANGUAGE_SKILLS.english, 'english:');
     }
   });
 
@@ -492,7 +557,7 @@
     render: function (page) {
       /* Rus tili bo'limida NOMLAR VA IZOHLAR ham ruscha (foydalanuvchi so'rovi) \u2014
          til muhitiga to'liq kirish uchun. Ingliz bo'limi o'zbekcha izohda qoladi. */
-      skillList(page, '\u0420\u0443\u0441\u0441\u043a\u0438\u0439 \u044f\u0437\u044b\u043a', 'languages', LANGUAGE_SKILLS.russian);
+      skillList(page, '\u0420\u0443\u0441\u0441\u043a\u0438\u0439 \u044f\u0437\u044b\u043a', 'languages', LANGUAGE_SKILLS.russian, 'russian:');
     }
   });
 })();
