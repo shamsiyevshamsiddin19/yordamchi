@@ -17,7 +17,7 @@ from .config import settings
 from .errors import ApiError, json_response, register_exception_handlers
 from .handlers import activity, app_sync, auth, boost, dictionary, finance, goals, instagram, kun_reminders, language_topics, media, misc, quiz, reja, server_status, sport, storage, tts, userbot
 from .handlers import instagram_analytics, instagram_content, instagram_publish, instagram_userbot
-from .handlers import anonymous_inbox
+from .handlers import anonymous_inbox, tv
 from .handlers import tuit_lms
 from . import app_tokens, db, idempotency, security
 from .owner import owner_context
@@ -363,6 +363,9 @@ async def api_entry(request: Request):
     elif action and action not in PUBLIC_ACTIONS:
         security.require_write_access(request)
 
+    if action == "tv_session" and request.method == "GET":
+        return tv.session(request)
+
     if action.startswith("instagram_meta_"):
         return await _instagram_meta_action(request, action.removeprefix("instagram_meta_"))
 
@@ -475,6 +478,10 @@ async def api_entry(request: Request):
         return auth.handle_auth_action(request, body)
 
     raise ApiError("So'rov noto'g'ri yuborilgan.", 400)
+
+
+# Faqat nginx ichki so‘rovlari uchun. Efir bo‘laklari umumiy API limitiga kirmaydi.
+app.add_api_route("/internal/tv-access", tv.check_access, methods=["GET"])
 
 
 @app.get("/healthz")
